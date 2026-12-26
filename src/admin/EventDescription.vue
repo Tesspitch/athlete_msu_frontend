@@ -16,9 +16,23 @@ const EventImage = Image.extend({
     return { ...this.parent?.(), mediaKey: { default: null, rendered: false } }
   },
 })
+function normalizeMediaUrls(node) {
+  if (!node || typeof node !== 'object') return node
+  if (node.type === 'image' && node.attrs?.src) {
+    return {
+      ...node,
+      attrs: { ...node.attrs, src: apiUrl(node.attrs.src) },
+    }
+  }
+  if (Array.isArray(node.content)) {
+    return { ...node, content: node.content.map(normalizeMediaUrls) }
+  }
+  return node
+}
+
 const editor = useEditor({
   extensions: [StarterKit.configure({ link: false }), EventImage.configure({ allowBase64: false })],
-  content: description.value,
+  content: normalizeMediaUrls(description.value),
   editable: !props.readOnly,
   editorProps: { attributes: { 'aria-label': 'เนื้อหารายละเอียดกิจกรรม' } },
   onUpdate: ({ editor }) => { description.value = editor.getJSON() },
@@ -38,12 +52,12 @@ async function uploadImage(event) {
 
   uploading.value = true
   try {
-    const optimized = await optimizeImageFile(file, { maxWidth: 1600, maxHeight: 1600, quality: 0.82 })
+    const optimized = await optimizeImageFile(file, { maxWidth: 1400, maxHeight: 1400, quality: 0.82 })
     const response = await fetch(apiUrl(mediaPath), { method: 'POST', credentials: apiCredentials, body: optimized })
     if (!response.ok) throw new Error('Upload failed')
     const media = await response.json()
     if (!media.key || !media.url?.startsWith(mediaPath + '/')) throw new Error('Invalid media response')
-    editor.value?.chain().focus().setImage({ src: media.url, mediaKey: media.key, alt: file.name }).run()
+    editor.value?.chain().focus().setImage({ src: apiUrl(media.url), mediaKey: media.key, alt: file.name }).run()
   } catch {
     uploadError.value = 'อัปโหลดรูปไม่สำเร็จ ตรวจว่าเซิร์ฟเวอร์ทดสอบ R2 เปิดอยู่และไฟล์เป็นรูปที่รองรับ'
   } finally {
@@ -92,3 +106,16 @@ async function uploadImage(event) {
     <p v-if="uploadError" class="message message-error" role="alert">{{ uploadError }}</p>
   </section>
 </template>
+
+<style scoped>
+:deep(.ProseMirror img) {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 6px;
+  margin: 10px 0;
+  border: 1px solid #ece2e0;
+}
+</style>

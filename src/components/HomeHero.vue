@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { mediaUrl } from '../media'
+import AppIcon from './AppIcon.vue'
 
 const props = defineProps({ section: { type: Object, required: true } })
 const slideInterval = 5000
@@ -68,8 +69,8 @@ watch([canRotate, activeIndex], ([rotating], _previous, onCleanup) => {
           <p v-if="slide.subtitle" class="hero-subtitle">{{ slide.subtitle }}</p>
           <p v-if="slide.description" class="hero-description">{{ slide.description }}</p>
           <div class="hero-actions">
-            <a v-if="slide.cta?.href" class="button button-primary" :href="slide.cta.href">{{ slide.cta.label }} <span aria-hidden="true">↗</span></a>
-            <a v-if="slide.secondaryCta?.href" class="button button-outline" :href="slide.secondaryCta.href">{{ slide.secondaryCta.label }} <span aria-hidden="true">↓</span></a>
+            <a v-if="slide.cta?.href" class="button button-primary" :href="slide.cta.href">{{ slide.cta.label }} <AppIcon name="arrow-up-right" :size="16" /></a>
+            <a v-if="slide.secondaryCta?.href" class="button button-outline" :href="slide.secondaryCta.href">{{ slide.secondaryCta.label }} <AppIcon name="arrow-down" :size="16" /></a>
           </div>
         </div>
       </div>
@@ -88,8 +89,8 @@ watch([canRotate, activeIndex], ([rotating], _previous, onCleanup) => {
             <svg v-if="paused" width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M5 2.5 13.5 8 5 13.5z" /></svg>
             <svg v-else width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M4 3h2.5v10H4zm5.5 0H12v10H9.5z" /></svg>
           </button>
-          <button type="button" aria-label="แบนเนอร์ก่อนหน้า" @click="moveSlide(-1)">‹</button>
-          <button type="button" aria-label="แบนเนอร์ถัดไป" @click="moveSlide(1)">›</button>
+          <button type="button" aria-label="แบนเนอร์ก่อนหน้า" @click="moveSlide(-1)"><AppIcon name="chevron-left" :size="18" /></button>
+          <button type="button" aria-label="แบนเนอร์ถัดไป" @click="moveSlide(1)"><AppIcon name="chevron-right" :size="18" /></button>
         </div>
       </div>
     </div>

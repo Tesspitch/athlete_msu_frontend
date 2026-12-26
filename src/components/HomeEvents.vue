@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { baseUrl } from '../account/authClient.js'
 import { apiUrl } from '../config/api.js'
+import AppIcon from './AppIcon.vue'
 
 const props = defineProps({ section: { type: Object, required: true } })
 
@@ -105,7 +106,7 @@ onBeforeUnmount(() => request?.abort())
           {{ items.length ? 'รายการตัวอย่าง' : 'ยังไม่มีกิจกรรมที่เผยแพร่' }}
         </p>
         <span v-else class="events-note">คัดสรรงานวิ่งล่าสุดจากชมรมกรีฑา มมส.</span>
-        <a :href="baseUrl + 'events/'" class="home-events-all">ดูกิจกรรมทั้งหมด <span aria-hidden="true">→</span></a>
+        <a :href="baseUrl + 'events/'" class="home-events-all">ดูกิจกรรมทั้งหมด <AppIcon name="arrow-right" :size="15" /></a>
       </div>
 
       <article v-if="featuredItem" class="he-featured">
@@ -133,7 +134,7 @@ onBeforeUnmount(() => request?.abort())
             :href="registerUrl(featuredItem)"
             class="he-cta-primary"
           >
-            {{ featuredItem.status === 'COMPLETED' ? 'ดูข้อมูลงานที่ผ่านมา' : 'ดูรายละเอียดงาน' }} <span aria-hidden="true">→</span>
+            {{ featuredItem.status === 'COMPLETED' ? 'ดูข้อมูลงานที่ผ่านมา' : 'ดูรายละเอียดงาน' }} <AppIcon name="arrow-right" :size="15" />
           </a>
         </div>
       </article>
@@ -156,7 +157,7 @@ onBeforeUnmount(() => request?.abort())
               :href="registerUrl(item)"
               class="he-cta-outline"
             >
-              {{ item.status === 'COMPLETED' ? 'ดูข้อมูลงานที่ผ่านมา' : 'ดูรายละเอียด' }} <span aria-hidden="true">→</span>
+              {{ item.status === 'COMPLETED' ? 'ดูข้อมูลงานที่ผ่านมา' : 'ดูรายละเอียด' }} <AppIcon name="arrow-right" :size="15" />
             </a>
           </div>
         </article>

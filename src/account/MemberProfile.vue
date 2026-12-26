@@ -9,6 +9,7 @@ import { optimizeImageFile } from '../utils/imageOptimize.js'
 import SearchableSelect from '../components/SearchableSelect.vue'
 import ThaiDatePicker from '../components/ThaiDatePicker.vue'
 import ResultModal from '../components/ResultModal.vue'
+import AppIcon from '../components/AppIcon.vue'
 
 const props = defineProps({
   member: { type: Object, required: true },
@@ -515,7 +516,7 @@ onMounted(loadAll)
                   >
                     ชำระเงิน / แนบสลิป
                   </button>
-                  <span class="regis-detail-hint">ดูรายละเอียด ›</span>
+                  <span class="regis-detail-hint">ดูรายละเอียด <AppIcon name="chevron-right" :size="14" /></span>
                 </div>
               </div>
             </article>
@@ -679,7 +680,7 @@ onMounted(loadAll)
             <p class="regis-card-eyebrow">{{ detailItem.distance }}<span v-if="detailItem.ageGroupName"> · {{ detailItem.ageGroupName }}</span></p>
             <h3 id="detail-modal-title">{{ detailItem.eventTitle }}</h3>
           </div>
-          <button type="button" class="profile-btn-text" @click="detailItem = null">✕</button>
+          <button type="button" class="profile-btn-text" aria-label="ปิด" @click="detailItem = null"><AppIcon name="x" :size="18" /></button>
         </div>
 
         <div class="detail-bib-box">
@@ -724,7 +725,7 @@ onMounted(loadAll)
             <p class="regis-card-eyebrow">{{ payingItem.distance }}</p>
             <h3 id="pay-modal-title">ชำระเงิน — {{ payingItem.eventTitle }}</h3>
           </div>
-          <button type="button" class="profile-btn-text" :disabled="paySubmitting" @click="closePayModal">✕</button>
+          <button type="button" class="profile-btn-text" aria-label="ปิด" :disabled="paySubmitting" @click="closePayModal"><AppIcon name="x" :size="18" /></button>
         </div>
 
         <div class="pay-modal-qr">

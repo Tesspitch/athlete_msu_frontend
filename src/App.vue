@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import HomeHero from './components/HomeHero.vue'
 import HomeSection from './components/HomeSection.vue'
 import CookieBanner from './components/CookieBanner.vue'
+import AppIcon from './components/AppIcon.vue'
 import { baseUrl, currentMember, loginLink } from './account/authClient.js'
 import { apiUrl } from './config/api.js'
 
@@ -79,7 +80,7 @@ onMounted(() => {
       <div class="wrap header-inner">
         <a href="#top" class="brand" @click="menuOpen = false">
           <img v-if="brand.logoUrl" :src="brand.logoUrl" alt="" class="brand-mark brand-mark-img" />
-          <span v-else class="brand-mark" aria-hidden="true">↗</span>
+          <span v-else class="brand-mark" aria-hidden="true"><AppIcon name="arrow-up-right" :size="18" /></span>
           <span><strong>{{ brand.name }}</strong><small>{{ brand.subtitle }}</small></span>
         </a>
         <button
@@ -102,7 +103,7 @@ onMounted(() => {
               <a v-if="member.isAdmin" class="mobile-nav-admin" :href="baseUrl + 'admin/'" @click="menuOpen = false">หน้าผู้ดูแลระบบ</a>
               <a class="mobile-nav-cta" :href="baseUrl + 'account/'" @click="menuOpen = false">{{ member.name }}</a>
             </template>
-            <a v-else class="mobile-nav-cta" :href="loginLink(baseUrl)" @click="menuOpen = false">เข้าสู่ระบบ <span aria-hidden="true">↗</span></a>
+            <a v-else class="mobile-nav-cta" :href="loginLink(baseUrl)" @click="menuOpen = false">เข้าสู่ระบบ <AppIcon name="arrow-up-right" :size="15" /></a>
           </div>
         </nav>
         <div v-if="member" class="header-account">
@@ -111,7 +112,7 @@ onMounted(() => {
             <span class="header-member-name">{{ member.name }}</span>
           </a>
         </div>
-        <a v-else class="header-action" :href="loginLink(baseUrl)">เข้าสู่ระบบ <span aria-hidden="true">↗</span></a>
+        <a v-else class="header-action" :href="loginLink(baseUrl)">เข้าสู่ระบบ <AppIcon name="arrow-up-right" :size="15" /></a>
       </div>
     </header>
 
@@ -135,7 +136,7 @@ onMounted(() => {
         <div class="footer-main">
           <a href="#top" class="brand">
             <img v-if="brand.logoUrl" :src="brand.logoUrl" alt="" class="brand-mark brand-mark-img" />
-            <span v-else class="brand-mark" aria-hidden="true">↗</span>
+            <span v-else class="brand-mark" aria-hidden="true"><AppIcon name="arrow-up-right" :size="18" /></span>
             <span><strong>{{ brand.name }}</strong><small>{{ brand.subtitle }}</small></span>
           </a>
           <div class="footer-right">
@@ -162,7 +163,7 @@ onMounted(() => {
         <div class="footer-bottom">
           <span>MSU Athletics Club</span>
           <a :href="baseUrl + 'account/'">บัญชีผู้ใช้</a>
-          <a href="#top">กลับด้านบน ↑</a>
+          <a href="#top">กลับด้านบน <AppIcon name="arrow-up" :size="14" /></a>
         </div>
       </div>
     </footer>

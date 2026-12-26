@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import AppIcon from './AppIcon.vue'
 
 const props = defineProps({
   open: Boolean,
@@ -189,7 +190,7 @@ async function applyCrop() {
               <h3>{{ title }}</h3>
               <p>ลากรูปเพื่อเลือกตำแหน่งที่ต้องการ · สัดส่วนถูกล็อกที่ <strong>{{ aspectLabel }}</strong></p>
             </div>
-            <button type="button" class="ic-close" :disabled="processing" @click="emit('cancel')">✕</button>
+            <button type="button" class="ic-close" aria-label="ปิด" :disabled="processing" @click="emit('cancel')"><AppIcon name="x" :size="18" /></button>
           </div>
 
           <div

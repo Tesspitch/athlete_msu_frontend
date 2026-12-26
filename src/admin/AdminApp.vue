@@ -11,6 +11,7 @@ import ConfirmModal from '../components/ConfirmModal.vue'
 import ResultModal from '../components/ResultModal.vue'
 import ImageCropModal from '../components/ImageCropModal.vue'
 import ThaiDatePicker from '../components/ThaiDatePicker.vue'
+import AppIcon from '../components/AppIcon.vue'
 import { newEvent, validateEvent } from './eventDrafts.js'
 import { apiCredentials, apiUrl } from '../config/api.js'
 import { optimizeImageFile } from '../utils/imageOptimize.js'
@@ -227,7 +228,8 @@ function hasDescriptionContent(node) {
 }
 
 const previewImage = computed(() => {
-  return editor.value?.coverImage?.src || homeUrl + 'mock/images/banner-track.jpg'
+  const src = editor.value?.coverImage?.src
+  return src ? apiUrl(src) : homeUrl + 'mock/images/banner-track.jpg'
 })
 
 const startDateOnly = computed({
@@ -541,27 +543,27 @@ function requireSignIn() {
           </button>
           <nav class="admin-breadcrumb" aria-label="ตำแหน่งปัจจุบัน">
             <span>แอดมิน</span>
-            <span class="breadcrumb-sep" aria-hidden="true">›</span>
+            <span class="breadcrumb-sep" aria-hidden="true"><AppIcon name="chevron-right" :size="13" /></span>
             <button v-if="editor || activeSection !== 'events'" type="button" class="breadcrumb-link" @click="selectEventsSection">จัดการกิจกรรม</button>
             <strong v-else>จัดการกิจกรรม</strong>
             <template v-if="activeSection === 'home'">
-              <span class="breadcrumb-sep" aria-hidden="true">›</span>
+              <span class="breadcrumb-sep" aria-hidden="true"><AppIcon name="chevron-right" :size="13" /></span>
               <strong>จัดการหน้าแรก</strong>
             </template>
             <template v-else-if="activeSection === 'promptpay'">
-              <span class="breadcrumb-sep" aria-hidden="true">›</span>
+              <span class="breadcrumb-sep" aria-hidden="true"><AppIcon name="chevron-right" :size="13" /></span>
               <strong>บัญชีรับเงิน</strong>
             </template>
             <template v-else-if="activeSection === 'members'">
-              <span class="breadcrumb-sep" aria-hidden="true">›</span>
+              <span class="breadcrumb-sep" aria-hidden="true"><AppIcon name="chevron-right" :size="13" /></span>
               <strong>จัดการสมาชิก</strong>
             </template>
             <template v-else-if="activeSection === 'track'">
-              <span class="breadcrumb-sep" aria-hidden="true">›</span>
+              <span class="breadcrumb-sep" aria-hidden="true"><AppIcon name="chevron-right" :size="13" /></span>
               <strong>การแข่งขัน Track</strong>
             </template>
             <template v-else-if="editor">
-              <span class="breadcrumb-sep" aria-hidden="true">›</span>
+              <span class="breadcrumb-sep" aria-hidden="true"><AppIcon name="chevron-right" :size="13" /></span>
               <strong>{{ isNew ? 'สร้างกิจกรรม' : editor.title || 'แก้ไขกิจกรรม' }}</strong>
             </template>
           </nav>
@@ -599,7 +601,7 @@ function requireSignIn() {
         <template v-else>
           <header class="page-heading">
             <div>
-              <button v-if="editor" class="back-link" type="button" @click="openEvent(null)">← รายการกิจกรรม</button>
+              <button v-if="editor" class="back-link" type="button" @click="openEvent(null)"><AppIcon name="arrow-left" :size="14" /> รายการกิจกรรม</button>
               <p v-if="editor && mode === 'edit'" class="page-eyebrow">EVENT SETUP</p>
               <p v-else-if="!editor" class="page-eyebrow">EVENT MANAGEMENT</p>
               <h1>{{ editor ? (isNew ? 'สร้างกิจกรรมวิ่ง' : editor.title || 'แก้ไขกิจกรรม') : 'จัดการกิจกรรม' }}</h1>
@@ -736,7 +738,7 @@ function requireSignIn() {
                           </button>
                           <button type="button" class="event-row-action" @click="openEventAction(event)">
                             <span>{{ actionText(event) }}</span>
-                            <span aria-hidden="true">›</span>
+                            <AppIcon name="chevron-right" :size="15" />
                           </button>
                         </div>
                       </td>

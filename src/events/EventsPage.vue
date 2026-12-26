@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { api, baseUrl, currentMember, loginLink } from '../account/authClient.js'
 import { apiUrl } from '../config/api.js'
 import { useBrand } from '../composables/useBrand.js'
+import AppIcon from '../components/AppIcon.vue'
 
 const { brand } = useBrand()
 
@@ -120,7 +121,7 @@ onMounted(() => {
           <a :href="baseUrl + 'events/'" aria-current="page">กิจกรรม</a>
           <a v-if="member?.isAdmin" :href="baseUrl + 'admin/'" class="ev-admin-link">ผู้ดูแล</a>
           <a v-if="member" :href="baseUrl + 'account/'" class="ev-member-btn" :title="member.name">{{ member.name }}</a>
-          <a v-else :href="loginLink(baseUrl + 'events/')" class="ev-member-btn">เข้าสู่ระบบ ↗</a>
+          <a v-else :href="loginLink(baseUrl + 'events/')" class="ev-member-btn">เข้าสู่ระบบ <AppIcon name="arrow-up-right" :size="14" /></a>
         </nav>
       </div>
     </header>
@@ -159,7 +160,7 @@ onMounted(() => {
               <span>{{ regisWindowText(featuredEvent) }}</span>
             </p>
             <p v-if="featuredEvent.organizerName" class="ev-organizer">จัดโดย {{ featuredEvent.organizerName }}</p>
-            <a :href="registerUrl(featuredEvent)" class="ev-cta-primary">ดูรายละเอียดงาน <span aria-hidden="true">→</span></a>
+            <a :href="registerUrl(featuredEvent)" class="ev-cta-primary">ดูรายละเอียดงาน <AppIcon name="arrow-right" :size="15" /></a>
           </div>
         </article>
 
@@ -198,7 +199,7 @@ onMounted(() => {
                 </p>
                 <p v-if="item.organizerName" class="ev-organizer">จัดโดย {{ item.organizerName }}</p>
                 <a :href="registerUrl(item)" class="ev-cta-outline">
-                  {{ item.status === 'COMPLETED' ? 'ดูข้อมูลงานที่ผ่านมา' : 'ดูรายละเอียด' }} <span aria-hidden="true">→</span>
+                  {{ item.status === 'COMPLETED' ? 'ดูข้อมูลงานที่ผ่านมา' : 'ดูรายละเอียด' }} <AppIcon name="arrow-right" :size="15" />
                 </a>
               </div>
             </article>
