@@ -7,6 +7,7 @@ import { useBrand } from '../composables/useBrand.js'
 const { brand } = useBrand()
 import ConfirmModal from '../components/ConfirmModal.vue'
 import MemberProfile from './MemberProfile.vue'
+import AppIcon from '../components/AppIcon.vue'
 
 const next = new URLSearchParams(location.search).get('next')
 const authError = new URLSearchParams(location.search).get('error')
@@ -18,6 +19,22 @@ const googleErrorMessages = {
 }
 const destination = safeReturn(next)
 const adminDestination = new URL(destination, location.origin).pathname === baseUrl + 'admin/'
+const defaultLoginConfig = {
+  imageUrl: '',
+  kicker: 'TRACK & FIELD / MAHASARAKHAM UNIVERSITY',
+  title: 'MSU ATHLETICS',
+  subtitle: 'พบกันที่เส้นสตาร์ท',
+  captionLeft: 'ชมรมกรีฑา มหาวิทยาลัยมหาสารคาม',
+  captionRight: '01 / CLUB ACCESS',
+  heading: 'เข้าสู่ระบบ',
+  intro: 'เข้าสู่บัญชีเพื่อสมัครกิจกรรมวิ่งและดูรายการสมัครของคุณ',
+  allowGoogle: true,
+}
+const loginConfig = ref({ ...defaultLoginConfig })
+const loginVisualStyle = computed(() => {
+  const url = loginConfig.value.imageUrl ? apiUrl(loginConfig.value.imageUrl) : ''
+  return url ? { '--login-bg-image': `url('${url}')` } : {}
+})
 const mode = ref(new URLSearchParams(location.search).get('mode') === 'register' && !next ? 'register' : 'login'), name = ref(''), username = ref(''), password = ref(''), message = ref(googleErrorMessages[authError] || ''), busy = ref(false), ready = ref(false), showPassword = ref(false), googleEnabled = ref(false), member = ref(null), challenge = ref(null), challengeToken = ref('')
 const googleLoginUrl = computed(() => apiUrl('/api/auth/google/start' + (next ? '?next=' + encodeURIComponent(destination) : '')))
 const passwordRules = computed(() => [
@@ -33,7 +50,18 @@ function renderChallenge() {
   if (widget !== undefined) window.turnstile.remove(widget)
   widget = window.turnstile.render(challenge.value, { sitekey: siteKey, action: mode.value, callback: token => { challengeToken.value = token }, 'expired-callback': () => { challengeToken.value = '' }, 'error-callback': () => { challengeToken.value = '' } })
 }
+async function loadLoginContent() {
+  try {
+    const res = await fetch(apiUrl('/api/v1/home'), { cache: 'no-store' })
+    if (!res.ok) return
+    const doc = await res.json()
+    if (doc?.login && typeof doc.login === 'object') {
+      loginConfig.value = { ...defaultLoginConfig, ...doc.login }
+    }
+  } catch { /* fallback to defaults */ }
+}
 onMounted(async () => {
+  loadLoginContent()
   try {
     const config = await api('/api/auth/config')
     siteKey = config.turnstileSiteKey
@@ -93,31 +121,31 @@ function startGoogleSignIn() {
 <template>
   <MemberProfile v-if="member && !adminDestination" :member="member" @sign-out="logoutConfirmOpen = true" @updated="member = $event" />
   <main v-else class="account-page">
-    <aside class="account-visual">
+    <aside class="account-visual" :style="loginVisualStyle">
       <a class="account-visual-brand" :href="baseUrl">
         <img v-if="brand.logoUrl" :src="brand.logoUrl" alt="" class="account-mark" style="background: #fff; object-fit: contain; padding: 2px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.25);" />
-        <span v-else class="account-mark" aria-hidden="true">〽</span>
+        <span v-else class="account-mark" aria-hidden="true"><AppIcon name="arrow-up-right" :size="18" /></span>
         <span><strong>{{ brand.name }}</strong><small>{{ brand.subtitle }}</small></span>
       </a>
       <div class="account-visual-copy">
-        <p class="account-kicker">TRACK &amp; FIELD / MAHASARAKHAM UNIVERSITY</p>
-        <h2>MSU ATHLETICS</h2>
-        <h3>พบกันที่เส้นสตาร์ท</h3>
-        <div class="account-visual-caption"><span>ชมรมกรีฑา มหาวิทยาลัยมหาสารคาม</span><span>01 / CLUB ACCESS</span>
+        <p class="account-kicker">{{ loginConfig.kicker || defaultLoginConfig.kicker }}</p>
+        <h2>{{ loginConfig.title || defaultLoginConfig.title }}</h2>
+        <h3>{{ loginConfig.subtitle || defaultLoginConfig.subtitle }}</h3>
+        <div class="account-visual-caption"><span>{{ loginConfig.captionLeft || defaultLoginConfig.captionLeft }}</span><span>{{ loginConfig.captionRight || defaultLoginConfig.captionRight }}</span>
         </div>
       </div>
     </aside>
     <section class="account-content">
-      <a class="account-back" :href="baseUrl"><span aria-hidden="true">←</span> กลับหน้าแรก</a>
+      <a class="account-back" :href="baseUrl"><AppIcon name="arrow-left" :size="15" /> กลับหน้าแรก</a>
       <section class="account-panel" aria-labelledby="member-heading">
         <p v-if="adminDestination" class="account-eyebrow">ADMIN ACCESS</p>
         <h1 id="member-heading">{{ member ? (adminDestination ? 'ต้องใช้บัญชีผู้ดูแล' : 'บัญชีของคุณ') : mode ===
-          'login' ? 'เข้าสู่ระบบ' : 'สมัครสมาชิก' }}</h1>
+          'login' ? (adminDestination ? 'เข้าสู่ระบบ' : (loginConfig.heading || defaultLoginConfig.heading)) : 'สมัครสมาชิก' }}</h1>
         <p class="account-intro">{{ member ? `ขณะนี้เข้าสู่ระบบในชื่อ ${member.name}` : adminDestination ?
-          'เข้าสู่ระบบด้วยบัญชีผู้ดูแลเพื่อจัดการกิจกรรม' : 'เข้าสู่บัญชีเพื่อสมัครกิจกรรมวิ่งและดูรายการสมัครของคุณ' }}</p>
+          'เข้าสู่ระบบด้วยบัญชีผู้ดูแลเพื่อจัดการกิจกรรม' : (mode === 'login' ? (loginConfig.intro || defaultLoginConfig.intro) : 'เข้าสู่บัญชีเพื่อสมัครกิจกรรมวิ่งและดูรายการสมัครของคุณ') }}</p>
         <p v-if="message" class="account-error" role="alert">{{ message }}</p>
         <template v-if="member"><a v-if="member.isAdmin" :href="baseUrl + 'admin/'" class="account-button">เปิดหน้า
-            Admin <span>→</span></a><button class="account-secondary-button" type="button"
+            Admin <AppIcon name="arrow-right" :size="15" /></a><button class="account-secondary-button" type="button"
             @click="logoutConfirmOpen = true">ออกจากระบบ</button></template>
         <form v-else class="account-form" @submit.prevent="submit">
           <label v-if="mode === 'register'">ชื่อที่แสดง<input v-model="name" autocomplete="name" maxlength="150"
@@ -151,6 +179,7 @@ function startGoogleSignIn() {
             </li>
           </ul>
           <div v-if="siteKey" ref="challenge" class="account-turnstile"></div>
+          <template v-if="loginConfig.allowGoogle !== false">
           <div class="account-divider"><span>หรือ</span></div>
           <button type="button" class="account-google-button" :disabled="busy || !ready" @click="startGoogleSignIn">
             <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
@@ -161,10 +190,11 @@ function startGoogleSignIn() {
             </svg>
             <span>{{ mode === 'login' ? 'เข้าสู่ระบบด้วย Google' : 'สมัครสมาชิกด้วย Google' }}</span>
           </button>
+          </template>
           <button class="account-button" :disabled="busy || !ready">
             <span v-if="busy" class="account-spinner" aria-hidden="true"></span>
             <span>{{ busy ? 'กำลังตรวจสอบ…' : mode === 'login' ? 'เข้าสู่ระบบ' : 'สมัครสมาชิก' }}</span>
-            <span v-if="!busy">→</span>
+            <AppIcon v-if="!busy" name="arrow-right" :size="16" />
           </button>
         </form>
         <p v-if="!adminDestination && !member" class="account-switch">{{ mode === 'login' ? 'ยังไม่มีบัญชี?' :

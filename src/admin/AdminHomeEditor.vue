@@ -7,6 +7,7 @@ import { useBrand } from '../composables/useBrand.js'
 import ConfirmModal from '../components/ConfirmModal.vue'
 import ResultModal from '../components/ResultModal.vue'
 import ImageCropModal from '../components/ImageCropModal.vue'
+import AppIcon from '../components/AppIcon.vue'
 
 const { brand: globalBrand } = useBrand()
 
@@ -36,6 +37,26 @@ function ensureBrand(doc) {
       subtitle: 'MSU ATHLETICS CLUB',
       logoUrl: '',
     }
+  }
+}
+
+function ensureLogin(doc) {
+  if (!doc || typeof doc !== 'object') return
+  if (!doc.login || typeof doc.login !== 'object') {
+    doc.login = {
+      imageUrl: '',
+      kicker: 'TRACK & FIELD / MAHASARAKHAM UNIVERSITY',
+      title: 'MSU ATHLETICS',
+      subtitle: 'พบกันที่เส้นสตาร์ท',
+      captionLeft: 'ชมรมกรีฑา มหาวิทยาลัยมหาสารคาม',
+      captionRight: '01 / CLUB ACCESS',
+      heading: 'เข้าสู่ระบบ',
+      intro: 'เข้าสู่บัญชีเพื่อสมัครกิจกรรมวิ่งและดูรายการสมัครของคุณ',
+      allowGoogle: true,
+    }
+  }
+  if (typeof doc.login.allowGoogle !== 'boolean') {
+    doc.login.allowGoogle = true
   }
 }
 
@@ -125,6 +146,7 @@ async function loadHome() {
     const r2Res = await api('/api/admin/home', { cache: 'no-store' })
     if (r2Res.exists && r2Res.content) {
       ensureBrand(r2Res.content)
+      ensureLogin(r2Res.content)
       content.value = r2Res.content
       source.value = 'r2'
       return
@@ -140,6 +162,7 @@ async function loadHome() {
     if (!mockRes.ok) throw new Error('โหลดไฟล์ตัวอย่างไม่สำเร็จ')
     const mockContent = await mockRes.json()
     ensureBrand(mockContent)
+    ensureLogin(mockContent)
     content.value = mockContent
     source.value = 'mock'
   } catch (err) {
@@ -162,6 +185,7 @@ async function publishToR2() {
       body: JSON.stringify(content.value),
     })
     ensureBrand(result.content)
+    ensureLogin(result.content)
     content.value = result.content
     if (result.content.brand) {
       const logo = result.content.brand.logoUrl || ''
@@ -245,6 +269,19 @@ function uploadBrandLogo(event) {
     outputWidth: 512,
     preserveAlpha: true,
     title: 'ครอบตัดโลโก้ชมรม',
+  })
+}
+
+function uploadLoginBg(event) {
+  const holder = {
+    get url() { return content.value.login.imageUrl },
+    set url(v) { content.value.login.imageUrl = v },
+  }
+  openCropper(event, holder, 'login-bg', {
+    aspect: 4 / 5,
+    aspectLabel: '4:5 (ภาพหน้าเข้าสู่ระบบ)',
+    outputWidth: 1200,
+    title: 'ครอบตัดภาพพื้นหลังหน้าเข้าสู่ระบบ',
   })
 }
 
@@ -451,6 +488,49 @@ onMounted(async () => {
           </template>
         </div>
       </article>
+      <!-- 07: Login Page Editor -->
+      <article class="cms-card" :class="{ 'is-open': editingId === '__login__' }">
+        <div class="cms-card-head" @click="toggleEdit('__login__')">
+          <div class="cms-card-title">
+            <span class="cms-step-num">{{ String((content.sections?.length || 0) + 1).padStart(2, '0') }}</span>
+            <div class="cms-title-stack">
+              <h2>หน้าเข้าสู่ระบบ (Login)</h2>
+              <span class="cms-section-meta">{{ content.login?.title || 'MSU ATHLETICS' }} · {{ content.login?.allowGoogle !== false ? 'เปิด Google Login' : 'ปิด Google Login' }}</span>
+            </div>
+          </div>
+          <div class="cms-head-actions" @click.stop>
+            <button type="button" class="cms-edit-btn" :class="{ 'is-active': editingId === '__login__' }" @click="toggleEdit('__login__')">
+              {{ editingId === '__login__' ? 'เสร็จสิ้น' : 'แก้ไข' }}
+            </button>
+          </div>
+        </div>
+        <div v-if="editingId === '__login__' && content.login" class="cms-editor-body">
+          <div class="form-grid setup-fields">
+            <div class="cms-upload-field span-all">
+              <span class="cms-field-label">ภาพพื้นหลังฝั่งซ้าย (ไม่บังคับ — อัตราส่วน 4:5)</span>
+              <div class="cms-upload-control">
+                <img v-if="content.login.imageUrl" :src="apiUrl(content.login.imageUrl)" alt="" class="cms-login-thumb" />
+                <label class="secondary-button cms-upload-btn" :class="{ 'is-busy': uploadingKey === 'login-bg' }">
+                  <span>{{ uploadingKey === 'login-bg' ? 'กำลังอัปโหลด…' : 'อัปโหลดภาพพื้นหลัง' }}</span>
+                  <input class="admin-visually-hidden" type="file" accept="image/jpeg,image/png,image/webp" :disabled="Boolean(uploadingKey)" @change="uploadLoginBg($event)" />
+                </label>
+                <button v-if="content.login.imageUrl" type="button" class="remove-button" @click="content.login.imageUrl = ''">ใช้ภาพเริ่มต้น</button>
+              </div>
+            </div>
+            <label class="span-all">ข้อความบนหัว (Kicker)<input v-model="content.login.kicker" maxlength="120" placeholder="TRACK & FIELD / MAHASARAKHAM UNIVERSITY"></label>
+            <label>หัวข้อใหญ่ฝั่งซ้าย<input v-model="content.login.title" maxlength="80" placeholder="MSU ATHLETICS"></label>
+            <label>หัวข้อรองฝั่งซ้าย<input v-model="content.login.subtitle" maxlength="120" placeholder="พบกันที่เส้นสตาร์ท"></label>
+            <label>คำบรรยายมุมซ้ายล่าง<input v-model="content.login.captionLeft" maxlength="100" placeholder="ชมรมกรีฑา มหาวิทยาลัยมหาสารคาม"></label>
+            <label>คำบรรยายมุมขวาล่าง<input v-model="content.login.captionRight" maxlength="60" placeholder="01 / CLUB ACCESS"></label>
+            <label>หัวข้อฟอร์มเข้าสู่ระบบ<input v-model="content.login.heading" maxlength="80" placeholder="เข้าสู่ระบบ"></label>
+            <label>คำอธิบายใต้หัวข้อ<input v-model="content.login.intro" maxlength="180" placeholder="เข้าสู่บัญชีเพื่อสมัครกิจกรรมวิ่งและดูรายการสมัครของคุณ"></label>
+            <label class="cms-toggle span-all" style="justify-self: start; padding-top: 4px;">
+              <input v-model="content.login.allowGoogle" type="checkbox">
+              <span>แสดงปุ่มเข้าสู่ระบบด้วย Google</span>
+            </label>
+          </div>
+        </div>
+      </article>
       </div>
 
       <!-- Realtime Live Preview -->
@@ -462,7 +542,7 @@ onMounted(async () => {
         <div class="cms-live-frame">
           <div v-if="content.brand" class="cms-lp-navbar">
             <img v-if="content.brand.logoUrl" :src="apiUrl(content.brand.logoUrl)" alt="" class="cms-lp-logo-img" />
-            <span v-else class="cms-lp-logo-mark" aria-hidden="true">↗</span>
+            <span v-else class="cms-lp-logo-mark" aria-hidden="true"><AppIcon name="arrow-up-right" :size="13" /></span>
             <span class="cms-lp-brand-copy">
               <strong>{{ content.brand.name || 'ชมรมกรีฑา มมส.' }}</strong>
               <small>{{ content.brand.subtitle || 'MSU ATHLETICS CLUB' }}</small>
@@ -503,6 +583,31 @@ onMounted(async () => {
             </template>
           </template>
         </div>
+
+        <template v-if="content.login">
+          <div class="cms-live-head cms-live-subhead">
+            <span class="cms-live-dot" aria-hidden="true"></span>
+            <strong>ตัวอย่างหน้าเข้าสู่ระบบ</strong>
+          </div>
+          <div class="cms-lp-login">
+            <div
+              class="cms-lp-login-left"
+              :style="{ backgroundImage: `linear-gradient(180deg, rgba(38,22,25,0.28), rgba(38,15,21,0.9)), url('${apiUrl(content.login.imageUrl || '/mock/images/banner-track.jpg')}')` }"
+            >
+              <small>{{ content.login.kicker || 'TRACK & FIELD' }}</small>
+              <strong>{{ content.login.title || 'MSU ATHLETICS' }}</strong>
+              <span>{{ content.login.subtitle || 'พบกันที่เส้นสตาร์ท' }}</span>
+            </div>
+            <div class="cms-lp-login-right">
+              <strong>{{ content.login.heading || 'เข้าสู่ระบบ' }}</strong>
+              <p>{{ content.login.intro || 'เข้าสู่บัญชีเพื่อสมัครกิจกรรมวิ่ง' }}</p>
+              <div class="cms-lp-field"></div>
+              <div class="cms-lp-field"></div>
+              <div v-if="content.login.allowGoogle !== false" class="cms-lp-google">Google</div>
+              <div class="cms-lp-submit">เข้าสู่ระบบ</div>
+            </div>
+          </div>
+        </template>
       </aside>
     </div>
 
@@ -853,5 +958,91 @@ textarea {
   font: inherit;
   font-size: 13px;
   resize: vertical;
+}
+.cms-login-thumb {
+  width: 48px;
+  height: 60px;
+  border-radius: 6px;
+  border: 1px solid #e4dad8;
+  object-fit: cover;
+  background: #230f15;
+}
+.cms-live-subhead {
+  margin-top: 14px;
+}
+.cms-lp-login {
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
+  border: 1px solid #e4dad8;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #ffffff;
+  min-height: 150px;
+}
+.cms-lp-login-left {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 2px;
+  padding: 12px;
+  background-size: cover;
+  background-position: center;
+  color: #ffffff;
+}
+.cms-lp-login-left small {
+  font-size: 7px;
+  letter-spacing: 0.08em;
+  opacity: 0.85;
+}
+.cms-lp-login-left strong {
+  font-size: 13px;
+  line-height: 1.1;
+}
+.cms-lp-login-left span {
+  font-size: 9px;
+  opacity: 0.9;
+}
+.cms-lp-login-right {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  padding: 12px;
+}
+.cms-lp-login-right strong {
+  font-size: 11.5px;
+  color: #230f15;
+}
+.cms-lp-login-right p {
+  font-size: 8px;
+  color: #715e62;
+  line-height: 1.3;
+  margin: 0 0 2px;
+}
+.cms-lp-field {
+  height: 14px;
+  border: 1px solid #e4dad8;
+  border-radius: 3px;
+  background: #faf7f6;
+}
+.cms-lp-google {
+  height: 16px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #d7ccc9;
+  border-radius: 3px;
+  font-size: 7.5px;
+  font-weight: 600;
+  color: #3d2b2f;
+}
+.cms-lp-submit {
+  height: 18px;
+  display: grid;
+  place-items: center;
+  border-radius: 3px;
+  background: #c22133;
+  color: #ffffff;
+  font-size: 8px;
+  font-weight: 700;
 }
 </style>

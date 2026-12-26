@@ -9,6 +9,7 @@ import { optimizeImageFile } from '../utils/imageOptimize.js'
 import { calculateAge, matchAgeGroup } from './ageGroup.js'
 import DataPackForm from './DataPackForm.vue'
 import ResultModal from '../components/ResultModal.vue'
+import AppIcon from '../components/AppIcon.vue'
 
 const eventId = new URLSearchParams(location.search).get('event') ?? ''
 const next = baseUrl + 'register/?event=' + encodeURIComponent(eventId)
@@ -399,7 +400,7 @@ onMounted(async () => {
         >
           <span class="reg-step-line" aria-hidden="true"></span>
           <span class="reg-step-body">
-            <span class="reg-step-num">{{ stepCompletion[step.id] && currentStep !== step.id ? '✓' : step.num }}</span>
+            <span class="reg-step-num"><AppIcon v-if="stepCompletion[step.id] && currentStep !== step.id" name="check" :size="14" :stroke-width="2.6" /><template v-else>{{ step.num }}</template></span>
             <span class="reg-step-label">{{ step.label }}</span>
           </span>
         </button>
@@ -410,7 +411,7 @@ onMounted(async () => {
       <p v-if="loading" class="reg-loading" role="status">กำลังตรวจสอบบัญชีและกิจกรรม…</p>
       <div v-else-if="message" class="reg-card reg-error-card" role="alert">
         <p>{{ message }}</p>
-        <a :href="baseUrl + 'events/'" class="reg-btn-outline">← กลับไปหน้ารายการกิจกรรม</a>
+        <a :href="baseUrl + 'events/'" class="reg-btn-outline"><AppIcon name="arrow-left" :size="15" /> กลับไปหน้ารายการกิจกรรม</a>
       </div>
 
       <template v-else-if="content">
@@ -452,7 +453,7 @@ onMounted(async () => {
               <div class="reg-card-footer">
                 <span class="reg-muted">สมัครออนไลน์ / 6 ขั้นตอน</span>
                 <button type="button" class="reg-btn-primary" @click="startRegistration">
-                  {{ member ? 'เริ่มสมัคร →' : 'เข้าสู่ระบบเพื่อสมัคร →' }}
+                  {{ member ? 'เริ่มสมัคร' : 'เข้าสู่ระบบเพื่อสมัคร' }} <AppIcon name="arrow-right" :size="15" />
                 </button>
               </div>
             </template>
@@ -476,7 +477,7 @@ onMounted(async () => {
                   <div class="reg-choice-top">
                     <span class="reg-dist-name">{{ dist.name }}</span>
                     <span class="reg-radio" :class="{ 'is-checked': String(selectedDistanceId) === String(dist.id) }">
-                      <span v-if="String(selectedDistanceId) === String(dist.id)">✓</span>
+                      <AppIcon v-if="String(selectedDistanceId) === String(dist.id)" name="check" :size="15" :stroke-width="2.6" />
                     </span>
                   </div>
                   <div class="reg-dist-row">
@@ -492,9 +493,9 @@ onMounted(async () => {
               <p v-else class="reg-muted">ยังไม่มีระยะที่เปิดรับสมัคร</p>
 
               <div class="reg-card-footer">
-                <button type="button" class="reg-btn-back" @click="goStep(1)">← รายละเอียดงาน</button>
+                <button type="button" class="reg-btn-back" @click="goStep(1)"><AppIcon name="arrow-left" :size="15" /> รายละเอียดงาน</button>
                 <button type="button" class="reg-btn-primary" @click="goStep(3)">
-                  {{ member ? 'ไปเลือกผู้สมัคร →' : 'เข้าสู่ระบบเพื่อเลือกผู้สมัคร →' }}
+                  {{ member ? 'ไปเลือกผู้สมัคร' : 'เข้าสู่ระบบเพื่อเลือกผู้สมัคร' }} <AppIcon name="arrow-right" :size="15" />
                 </button>
               </div>
             </template>
@@ -534,7 +535,7 @@ onMounted(async () => {
                     </small>
                   </span>
                   <span class="reg-radio" :class="{ 'is-checked': String(selectedProfileId) === String(profile.id) }">
-                    <span v-if="String(selectedProfileId) === String(profile.id)">✓</span>
+                    <AppIcon v-if="String(selectedProfileId) === String(profile.id)" name="check" :size="15" :stroke-width="2.6" />
                   </span>
                 </button>
               </div>
@@ -555,8 +556,8 @@ onMounted(async () => {
               <button v-else type="button" class="reg-btn-outline reg-add-profile" @click="showNewProfileForm = true; profileNotice = ''">+ เพิ่มโปรไฟล์ใหม่</button>
 
               <div class="reg-card-footer">
-                <button type="button" class="reg-btn-back" @click="goStep(2)">← เลือกระยะวิ่ง</button>
-                <button type="button" class="reg-btn-primary" @click="goStep(4)">ไปเลือกไซส์เสื้อ →</button>
+                <button type="button" class="reg-btn-back" @click="goStep(2)"><AppIcon name="arrow-left" :size="15" /> เลือกระยะวิ่ง</button>
+                <button type="button" class="reg-btn-primary" @click="goStep(4)">ไปเลือกไซส์เสื้อ <AppIcon name="arrow-right" :size="15" /></button>
               </div>
             </template>
 
@@ -595,8 +596,8 @@ onMounted(async () => {
               </div>
 
               <div class="reg-card-footer">
-                <button type="button" class="reg-btn-back" @click="goStep(3)">← เลือกผู้สมัคร</button>
-                <button type="button" class="reg-btn-primary" @click="goStep(5)">ไปตรวจทาน →</button>
+                <button type="button" class="reg-btn-back" @click="goStep(3)"><AppIcon name="arrow-left" :size="15" /> เลือกผู้สมัคร</button>
+                <button type="button" class="reg-btn-primary" @click="goStep(5)">ไปตรวจทาน <AppIcon name="arrow-right" :size="15" /></button>
               </div>
             </template>
 
@@ -646,8 +647,8 @@ onMounted(async () => {
               </div>
 
               <div class="reg-card-footer">
-                <button type="button" class="reg-btn-back" @click="goStep(4)">← เลือกเสื้อ</button>
-                <button type="button" class="reg-btn-primary" @click="goStep(6)">ไปชำระเงิน →</button>
+                <button type="button" class="reg-btn-back" @click="goStep(4)"><AppIcon name="arrow-left" :size="15" /> เลือกเสื้อ</button>
+                <button type="button" class="reg-btn-primary" @click="goStep(6)">ไปชำระเงิน <AppIcon name="arrow-right" :size="15" /></button>
               </div>
             </template>
 
@@ -696,12 +697,12 @@ onMounted(async () => {
 
               <div v-if="submitSuccess" class="reg-alert-success" role="status">
                 <p style="margin: 0 0 8px;">{{ submitNotice }}</p>
-                <a :href="baseUrl + 'account/'" class="reg-btn-outline">ดูประวัติการสมัครในโปรไฟล์ →</a>
+                <a :href="baseUrl + 'account/'" class="reg-btn-outline">ดูประวัติการสมัครในโปรไฟล์ <AppIcon name="arrow-right" :size="15" /></a>
               </div>
               <p v-else-if="submitNotice" class="reg-alert-success" role="status">{{ submitNotice }}</p>
 
               <div class="reg-card-footer reg-step6-footer">
-                <button type="button" class="reg-btn-back" :disabled="submitting" @click="goStep(5)">← ตรวจทาน</button>
+                <button type="button" class="reg-btn-back" :disabled="submitting" @click="goStep(5)"><AppIcon name="arrow-left" :size="15" /> ตรวจทาน</button>
                 <div class="reg-step6-actions">
                   <button
                     v-if="!isFreeEvent && !submitSuccess"

@@ -2,6 +2,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { loadDatabaseEvent, reviewSlip, slipImageUrl } from './adminApi.js'
 import ConfirmModal from '../components/ConfirmModal.vue'
+import AppIcon from '../components/AppIcon.vue'
 import * as XLSX from 'xlsx'
 
 const props = defineProps({
@@ -130,7 +131,7 @@ async function performDecision() {
 
 <template>
   <section v-if="reviewed" class="admin-panel" aria-labelledby="slip-review-heading">
-    <button class="back-link" type="button" :disabled="saving" @click="openReview(null)">← รายชื่อผู้สมัคร</button>
+    <button class="back-link" type="button" :disabled="saving" @click="openReview(null)"><AppIcon name="arrow-left" :size="14" /> รายชื่อผู้สมัคร</button>
     <div class="section-heading">
       <h2 id="slip-review-heading" ref="heading" tabindex="-1">ตรวจสอบสลิป</h2>
       <span v-if="reviewed.slipStatus" class="status" :class="{positive: reviewed.slipStatus === 'APPROVED'}">{{ slipLabels[reviewed.slipStatus] || reviewed.slipStatus }}</span>
@@ -154,7 +155,7 @@ async function performDecision() {
           <div><dt>การชำระเงิน</dt><dd>{{ paymentLabels[reviewed.paymentStatus] || reviewed.paymentStatus }}</dd></div>
           <div v-if="reviewed.slipUploadedAt" class="span-all"><dt>เวลาที่ส่งสลิป (เวลาไทย)</dt><dd>{{ slipDateFormat.format(new Date(reviewed.slipUploadedAt)) }}</dd></div>
         </dl>
-        <a v-if="imageState === 'ready' && reviewed.slipId" class="back-link" :href="slipImageUrl(eventId, reviewed)" target="_blank" rel="noopener noreferrer">เปิดรูปขนาดเต็ม ↗</a>
+        <a v-if="imageState === 'ready' && reviewed.slipId" class="back-link" :href="slipImageUrl(eventId, reviewed)" target="_blank" rel="noopener noreferrer">เปิดรูปขนาดเต็ม <AppIcon name="arrow-up-right" :size="14" /></a>
         <div v-if="canReview" class="slip-review-actions">
           <p class="muted">ตรวจยอดและบัญชีผู้รับกับรายการโอนก่อนอนุมัติ</p>
           <div class="publication-actions">

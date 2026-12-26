@@ -65,7 +65,7 @@ button:disabled {
 .account-visual::before {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, #2616193d 0%, transparent 34%, #260f15eb 100%), url('/mock/images/banner-track.jpg') center 36% / cover;
+  background: linear-gradient(180deg, #2616193d 0%, transparent 34%, #260f15eb 100%), var(--login-bg-image, url('/mock/images/banner-track.jpg')) center 36% / cover;
   content: '';
 }
 
