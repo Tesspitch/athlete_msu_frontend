@@ -10,6 +10,7 @@ import AdminPromptPay from './AdminPromptPay.vue'
 import ConfirmModal from '../components/ConfirmModal.vue'
 import ThaiDatePicker from '../components/ThaiDatePicker.vue'
 import { newEvent, validateEvent } from './eventDrafts.js'
+import { apiCredentials, apiUrl } from '../config/api.js'
 import { loadDatabaseAdmin, saveDatabaseEvent } from './adminApi.js'
 import { currentMember, loginLink, logout } from '../account/authClient.js'
 
@@ -65,7 +66,7 @@ onMounted(async () => {
     if (member.value.isAdmin) {
       const [data, ppRes] = await Promise.all([
         loadDatabaseAdmin(),
-        fetch('/api/admin/promptpay', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : { items: [] })).catch(() => ({ items: [] })),
+        fetch(apiUrl('/api/admin/promptpay'), { credentials: apiCredentials }).then((r) => (r.ok ? r.json() : { items: [] })).catch(() => ({ items: [] })),
       ])
       events.value = data.events
       catalog.value = data.catalog
@@ -276,7 +277,7 @@ async function uploadCoverImage(event) {
 
   uploadingCover.value = true
   try {
-    const response = await fetch('/api/admin/preview-media', { method: 'POST', body: file })
+    const response = await fetch(apiUrl('/api/admin/preview-media'), { method: 'POST', credentials: apiCredentials, body: file })
     if (!response.ok) throw new Error('Upload failed')
     const media = await response.json()
     if (!media.key || !media.url?.startsWith('/api/admin/preview-media/')) {
@@ -301,7 +302,7 @@ function removeCoverImage() {
 
 async function refreshPromptPayAccounts() {
   try {
-    const res = await fetch('/api/admin/promptpay', { credentials: 'same-origin' })
+    const res = await fetch(apiUrl('/api/admin/promptpay'), { credentials: apiCredentials })
     if (res.ok) {
       const data = await res.json()
       promptpayAccounts.value = (data.items || []).filter((item) => item.isActive)

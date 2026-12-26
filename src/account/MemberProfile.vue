@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { api, baseUrl } from './authClient.js'
+import { apiCredentials, apiUrl } from '../config/api.js'
 import SearchableSelect from '../components/SearchableSelect.vue'
 import ThaiDatePicker from '../components/ThaiDatePicker.vue'
 import ResultModal from '../components/ResultModal.vue'
@@ -366,9 +367,9 @@ async function submitPayLater() {
   try {
     const form = new FormData()
     form.append('slip', paySlipFile.value)
-    const res = await fetch(`/api/me/registrations/${payingItem.value.id}/pay`, {
+    const res = await fetch(apiUrl(`/api/me/registrations/${payingItem.value.id}/pay`), {
       method: 'POST',
-      credentials: 'same-origin',
+      credentials: apiCredentials,
       body: form,
     })
     const result = await res.json().catch(() => ({}))

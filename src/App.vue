@@ -4,6 +4,7 @@ import HomeHero from './components/HomeHero.vue'
 import HomeSection from './components/HomeSection.vue'
 import CookieBanner from './components/CookieBanner.vue'
 import { baseUrl, currentMember, loginLink } from './account/authClient.js'
+import { apiUrl } from './config/api.js'
 
 const sections = ref([])
 const brand = ref({
@@ -29,7 +30,7 @@ const navigation = computed(() =>
 async function loadHome() {
   status.value = 'loading'
   try {
-    let response = await fetch('/api/v1/home')
+    let response = await fetch(apiUrl('/api/v1/home'))
     if (!response.ok) {
       response = await fetch(import.meta.env.BASE_URL + 'mock/home.json')
     }

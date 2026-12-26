@@ -1,6 +1,7 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 import { api } from '../account/authClient.js'
+import { apiCredentials, apiUrl } from '../config/api.js'
 import ConfirmModal from '../components/ConfirmModal.vue'
 
 const emit = defineEmits(['session-expired'])
@@ -41,9 +42,9 @@ async function uploadImageToR2(event, imageObj, key) {
 
   uploadingKey.value = key
   try {
-    const response = await fetch('/api/admin/preview-media', {
+    const response = await fetch(apiUrl('/api/admin/preview-media'), {
       method: 'POST',
-      credentials: 'same-origin',
+      credentials: apiCredentials,
       body: file,
     })
     if (response.status === 401) {

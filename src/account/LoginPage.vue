@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import { api, baseUrl, currentMember, logout, safeReturn } from './authClient.js'
+import { apiUrl } from '../config/api.js'
 import ConfirmModal from '../components/ConfirmModal.vue'
 import MemberProfile from './MemberProfile.vue'
 
@@ -15,7 +16,7 @@ const googleErrorMessages = {
 const destination = safeReturn(next)
 const adminDestination = new URL(destination, location.origin).pathname === baseUrl + 'admin/'
 const mode = ref(new URLSearchParams(location.search).get('mode') === 'register' && !next ? 'register' : 'login'), name = ref(''), username = ref(''), password = ref(''), message = ref(googleErrorMessages[authError] || ''), busy = ref(false), ready = ref(false), showPassword = ref(false), googleEnabled = ref(false), member = ref(null), challenge = ref(null), challengeToken = ref('')
-const googleLoginUrl = computed(() => '/api/auth/google/start' + (next ? '?next=' + encodeURIComponent(destination) : ''))
+const googleLoginUrl = computed(() => apiUrl('/api/auth/google/start' + (next ? '?next=' + encodeURIComponent(destination) : '')))
 const passwordRules = computed(() => [
   { key: 'length', label: 'อย่างน้อย 8 ตัวอักษร', passed: [...password.value].length >= 8 },
   { key: 'lower', label: 'ตัวพิมพ์เล็ก (a-z)', passed: /[a-z]/.test(password.value) },

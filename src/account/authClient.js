@@ -1,7 +1,9 @@
+import { apiCredentials, apiUrl } from '../config/api.js'
+
 export const baseUrl = import.meta.env.BASE_URL
 
 export async function api(path, options) {
-  const response = await fetch(path, { credentials: 'same-origin', ...options })
+  const response = await fetch(apiUrl(path), { credentials: apiCredentials, ...options })
   const result = await response.json().catch(() => null)
   if (!response.ok || !result) {
     const error = new Error(result?.message || 'ติดต่อเซิร์ฟเวอร์ไม่สำเร็จ')

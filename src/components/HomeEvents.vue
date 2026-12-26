@@ -1,10 +1,11 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { baseUrl } from '../account/authClient.js'
+import { apiUrl } from '../config/api.js'
 
 const props = defineProps({ section: { type: Object, required: true } })
 
-const endpoint = import.meta.env.VITE_EVENTS_API_URL?.trim() ?? '/api/v1/events'
+const endpoint = import.meta.env.VITE_EVENTS_API_URL?.trim() ?? apiUrl('/api/v1/events')
 const fallbackCover = baseUrl + 'mock/images/banner-track.jpg'
 const events = ref([])
 const status = ref(endpoint ? 'loading' : 'examples')

@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { api, baseUrl, currentMember, loginLink } from './authClient.js'
+import { apiCredentials, apiUrl } from '../config/api.js'
 import { calculateAge, matchAgeGroup } from './ageGroup.js'
 import DataPackForm from './DataPackForm.vue'
 import ResultModal from '../components/ResultModal.vue'
@@ -255,10 +256,10 @@ async function handleSubmit(payLater = false) {
     else if (slipFile.value) form.append('slip', slipFile.value)
 
     const response = await fetch(
-      `/api/v1/events/${encodeURIComponent(eventId)}/register`,
+      apiUrl(`/api/v1/events/${encodeURIComponent(eventId)}/register`),
       {
         method: 'POST',
-        credentials: 'same-origin',
+        credentials: apiCredentials,
         body: form,
       },
     )

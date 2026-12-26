@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { EditorContent, useEditor } from '@tiptap/vue-3'
 import StarterKit from '@tiptap/starter-kit'
 import Image from '@tiptap/extension-image'
+import { apiCredentials, apiUrl } from '../config/api.js'
 
 const description = defineModel({ type: Object, required: true })
 const props = defineProps({ readOnly: Boolean })
@@ -36,7 +37,7 @@ async function uploadImage(event) {
 
   uploading.value = true
   try {
-    const response = await fetch(mediaPath, { method: 'POST', body: file })
+    const response = await fetch(apiUrl(mediaPath), { method: 'POST', credentials: apiCredentials, body: file })
     if (!response.ok) throw new Error('Upload failed')
     const media = await response.json()
     if (!media.key || !media.url?.startsWith(mediaPath + '/')) throw new Error('Invalid media response')
