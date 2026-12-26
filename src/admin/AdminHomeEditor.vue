@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue'
 import { api } from '../account/authClient.js'
 import { apiCredentials, apiUrl } from '../config/api.js'
 import ConfirmModal from '../components/ConfirmModal.vue'
+import ResultModal from '../components/ResultModal.vue'
 
 const emit = defineEmits(['session-expired'])
 
@@ -16,6 +17,11 @@ const notice = ref('')
 const publishConfirmOpen = ref(false)
 const uploadingKey = ref('')
 const uploadError = ref('')
+const resultModal = ref({ open: false, tone: 'success', title: '', message: '' })
+
+function showResult(tone, title, message = '') {
+  resultModal.value = { open: true, tone, title, message }
+}
 
 function ensureBrand(doc) {
   if (!doc || typeof doc !== 'object') return
@@ -57,9 +63,10 @@ async function uploadImageToR2(event, imageObj, key) {
       throw new Error('การตอบกลับจากพื้นที่จัดเก็บไม่ถูกต้อง')
     }
     imageObj.url = media.url
-    notice.value = 'อัปโหลดรูปเรียบร้อยแล้ว (อย่าลืมกด “บันทึก” เพื่อยืนยันการเปลี่ยนแปลง)'
+    showResult('success', 'อัปโหลดรูปสำเร็จ', 'อย่าลืมกดปุ่ม “บันทึก” เพื่อยืนยันการเปลี่ยนแปลง')
   } catch (err) {
     uploadError.value = err.message || 'อัปโหลดรูปไม่สำเร็จ'
+    showResult('error', 'อัปโหลดรูปไม่สำเร็จ', uploadError.value)
   } finally {
     uploadingKey.value = ''
   }
@@ -121,13 +128,14 @@ async function publishToR2() {
     content.value = result.content
     source.value = 'r2'
     editingId.value = null
-    notice.value = 'บันทึกข้อมูลหน้าแรกเรียบร้อยแล้ว'
+    showResult('success', 'บันทึกสำเร็จ', 'บันทึกข้อมูลหน้าแรกเรียบร้อยแล้ว')
   } catch (err) {
     if (err.status === 401) {
       emit('session-expired')
       return
     }
     error.value = err.message
+    showResult('error', 'บันทึกไม่สำเร็จ', err.message)
   } finally {
     saving.value = false
   }
@@ -233,9 +241,6 @@ onMounted(async () => {
       </span>
       <span class="cms-updated">อัปเดตล่าสุด: {{ formatUpdatedAt(content.updatedAt) }}</span>
     </div>
-
-    <p v-if="error || uploadError" class="message message-error" role="alert">{{ error || uploadError }}</p>
-    <p v-if="notice" class="message message-success" role="status">{{ notice }}</p>
 
     <p v-if="loading" class="muted" role="status">กำลังโหลดข้อมูลหน้าแรก…</p>
 
@@ -462,6 +467,13 @@ onMounted(async () => {
       tone="primary"
       @confirm="publishToR2"
       @cancel="publishConfirmOpen = false"
+    />
+    <ResultModal
+      :open="resultModal.open"
+      :tone="resultModal.tone"
+      :title="resultModal.title"
+      :message="resultModal.message"
+      @close="resultModal.open = false"
     />
   </section>
 </template>

@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { api } from '../account/authClient.js'
 import ConfirmModal from '../components/ConfirmModal.vue'
+import ResultModal from '../components/ResultModal.vue'
 
 const emit = defineEmits(['session-expired'])
 
@@ -14,6 +15,11 @@ const openMenuId = ref(null)
 const error = ref('')
 const notice = ref('')
 const confirmDialog = ref({ open: false, title: '', message: '', confirmText: 'ยืนยัน', tone: 'primary', onConfirm: null })
+const resultModal = ref({ open: false, tone: 'success', title: '', message: '' })
+
+function showResult(tone, title, message = '') {
+  resultModal.value = { open: true, tone, title, message }
+}
 
 function toggleMenu(id) {
   openMenuId.value = openMenuId.value === id ? null : id
@@ -107,12 +113,14 @@ async function updateRole(target, nextRole) {
       members.value = members.value.map((item) => (item.id === target.id ? result.member : item))
     }
     notice.value = `เปลี่ยนสิทธิ์ของ ${target.email} เป็น ${nextRole} เรียบร้อยแล้ว`
+    showResult('success', 'เปลี่ยนสิทธิ์สำเร็จ', notice.value)
   } catch (err) {
     if (err.status === 401) {
       emit('session-expired')
       return
     }
     error.value = err.message
+    showResult('error', 'ดำเนินการไม่สำเร็จ', err.message)
   } finally {
     updatingId.value = null
   }
@@ -162,9 +170,6 @@ onBeforeUnmount(() => {
         <small>ในรายการที่แสดงอยู่</small>
       </article>
     </div>
-
-    <p v-if="error" class="message message-error" role="alert">{{ error }}</p>
-    <p v-if="notice" class="message message-success" role="status">{{ notice }}</p>
 
     <section class="admin-panel event-list-panel" aria-labelledby="members-list-title">
       <div class="event-list-header">
@@ -266,6 +271,13 @@ onBeforeUnmount(() => {
       :tone="confirmDialog.tone"
       @confirm="runConfirm"
       @cancel="closeConfirm"
+    />
+    <ResultModal
+      :open="resultModal.open"
+      :tone="resultModal.tone"
+      :title="resultModal.title"
+      :message="resultModal.message"
+      @close="resultModal.open = false"
     />
   </section>
 </template>

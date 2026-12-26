@@ -8,6 +8,7 @@ import AdminMembers from './AdminMembers.vue'
 import AdminHomeEditor from './AdminHomeEditor.vue'
 import AdminPromptPay from './AdminPromptPay.vue'
 import ConfirmModal from '../components/ConfirmModal.vue'
+import ResultModal from '../components/ResultModal.vue'
 import ThaiDatePicker from '../components/ThaiDatePicker.vue'
 import { newEvent, validateEvent } from './eventDrafts.js'
 import { apiCredentials, apiUrl } from '../config/api.js'
@@ -45,6 +46,11 @@ const homeUrl = import.meta.env.BASE_URL
 const signInUrl = loginLink(homeUrl + 'admin/')
 let savedDraft = ''
 const confirmDialog = ref({ open: false, title: '', message: '', confirmText: 'ยืนยัน', tone: 'danger', onConfirm: null })
+const resultModal = ref({ open: false, tone: 'success', title: '', message: '' })
+
+function showResult(tone, title, message = '') {
+  resultModal.value = { open: true, tone, title, message }
+}
 
 function askConfirm({ title, message, confirmText = 'ยืนยัน', tone = 'danger', onConfirm }) {
   confirmDialog.value = { open: true, title, message, confirmText, tone, onConfirm }
@@ -351,7 +357,7 @@ async function save(nextStatus = editor.value.status) {
   notice.value = ''
   error.value = validateEvent(saved)
   if (error.value) {
-    nextTick(() => errorNotice.value?.focus())
+    showResult('error', 'ข้อมูลยังไม่ครบถ้วน', error.value)
     return
   }
 
@@ -370,10 +376,13 @@ async function save(nextStatus = editor.value.status) {
     events.value = nextEvents
     savedDraft = JSON.stringify(result)
     editor.value = JSON.parse(savedDraft)
-    notice.value = statusChanged ? `เปลี่ยนสถานะเป็น “${statusLabels[saved.status]}” แล้ว` : 'บันทึกกิจกรรมแล้ว'
+    const msg = statusChanged ? `เปลี่ยนสถานะเป็น “${statusLabels[saved.status]}” แล้ว` : 'บันทึกกิจกรรมแล้ว'
+    notice.value = msg
+    showResult('success', 'บันทึกสำเร็จ', msg)
   } catch (failure) {
     if (failure.status === 401) location.replace(signInUrl)
     error.value = failure.message
+    showResult('error', 'บันทึกไม่สำเร็จ', failure.message)
     nextTick(() => errorNotice.value?.focus())
   } finally {
     saving.value = false
@@ -593,9 +602,6 @@ function requireSignIn() {
               </button>
             </div>
           </header>
-
-          <p v-if="error" ref="errorNotice" class="message message-error" role="alert" tabindex="-1">{{ error }}</p>
-          <p v-if="notice" class="message message-success" role="status">{{ notice }}</p>
 
           <p v-if="loading" class="muted" role="status">กำลังโหลดกิจกรรม…</p>
           <template v-else-if="!editor">
@@ -943,5 +949,12 @@ function requireSignIn() {
     :tone="confirmDialog.tone"
     @confirm="runConfirm"
     @cancel="closeConfirm"
+  />
+  <ResultModal
+    :open="resultModal.open"
+    :tone="resultModal.tone"
+    :title="resultModal.title"
+    :message="resultModal.message"
+    @close="resultModal.open = false"
   />
 </template>
