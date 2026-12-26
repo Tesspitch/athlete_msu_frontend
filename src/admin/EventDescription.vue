@@ -113,7 +113,8 @@ async function uploadImage(event) {
   width: 100%;
   max-width: 100%;
   aspect-ratio: 16 / 9;
-  object-fit: cover;
+  object-fit: contain;
+  background: #faf7f6;
   border-radius: 6px;
   margin: 10px 0;
   border: 1px solid #ece2e0;

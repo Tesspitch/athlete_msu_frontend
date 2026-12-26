@@ -4,7 +4,8 @@ async function request(path, options) {
   const response = await fetch(apiUrl('/api/admin/' + path), { credentials: apiCredentials, ...options })
   const result = await response.json().catch(() => null)
   if (!response.ok || !result) {
-    const error = new Error(result?.message || 'ติดต่อ Admin API ไม่สำเร็จ ตรวจว่า npm run admin:dev ทำงานอยู่')
+    const base = result?.message || 'ติดต่อ Admin API ไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่อ'
+    const error = new Error(result?.detail ? `${base} (${result.detail})` : base)
     error.status = response.status
     throw error
   }

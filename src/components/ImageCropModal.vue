@@ -137,13 +137,12 @@ async function applyCrop() {
   if (!m) return
   processing.value = true
   try {
-    const outW = Math.min(props.outputWidth, Math.max(1, Math.round(m.stageW / m.scale)))
-    const outH = Math.max(1, Math.round(outW / props.aspect))
-
     const srcX = (m.drawW / 2 - m.stageW / 2 - offsetX.value) / m.scale
     const srcY = (m.drawH / 2 - m.stageH / 2 - offsetY.value) / m.scale
     const srcW = m.stageW / m.scale
     const srcH = m.stageH / m.scale
+    const outW = Math.min(props.outputWidth, Math.max(1, Math.round(srcW)))
+    const outH = Math.max(1, Math.round(outW * (srcH / srcW)))
 
     const bitmap = await createImageBitmap(props.file)
     const canvas = document.createElement('canvas')
@@ -197,7 +196,7 @@ async function applyCrop() {
             ref="stageRef"
             class="ic-stage"
             :class="{ 'is-dragging': dragging, 'is-alpha': preserveAlpha }"
-            :style="{ aspectRatio: String(aspect) }"
+            :style="{ aspectRatio: String(aspect), width: `min(100%, calc(55dvh * ${aspect}))` }"
             @pointerdown="onPointerDown"
             @pointermove="onPointerMove"
             @pointerup="onPointerUp"
@@ -293,7 +292,6 @@ async function applyCrop() {
 .ic-stage {
   position: relative;
   width: 100%;
-  max-height: 55dvh;
   margin-inline: auto;
   overflow: hidden;
   border-radius: 6px;

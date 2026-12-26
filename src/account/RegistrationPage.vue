@@ -834,7 +834,7 @@ onMounted(async () => {
 .reg-richtext h3 { margin: 4px 0 0; font-size: 15.5px; font-weight: 800; }
 .reg-richtext p { margin: 0; }
 .reg-richtext ul, .reg-richtext ol { margin: 0; padding-left: 18px; }
-.reg-richtext img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; border: 1px solid #ece2e0; }
+.reg-richtext img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: contain; background: #faf7f6; border-radius: 6px; border: 1px solid #ece2e0; }
 
 .reg-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding-top: 10px; border-top: 1px solid #f0e8e6; font-size: 13px; }
 .reg-detail-label { display: block; font-size: 11px; color: #c22133; font-weight: 700; margin-bottom: 2px; }
