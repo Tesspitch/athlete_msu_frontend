@@ -491,7 +491,6 @@ onMounted(async () => {
             <template v-else-if="currentStep === 3">
               <p class="reg-step-eyebrow">03 / RUNNER PROFILE</p>
               <h2>ใครจะลงวิ่ง?</h2>
-              <p class="reg-step-subtitle">เลือกโปรไฟล์ของคุณหรือกรอกข้อมูลผู้สมัครใหม่ (ระบบจะบันทึกเป็น DataPack ให้อัตโนมัติ)</p>
 
               <p v-if="profileNotice" class="reg-alert-success" role="status">{{ profileNotice }}</p>
 
@@ -689,9 +688,9 @@ onMounted(async () => {
               </div>
               <p v-else-if="submitNotice" class="reg-alert-success" role="status">{{ submitNotice }}</p>
 
-              <div class="reg-card-footer">
+              <div class="reg-card-footer reg-step6-footer">
                 <button type="button" class="reg-btn-back" :disabled="submitting" @click="goStep(5)">← ตรวจทาน</button>
-                <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+                <div class="reg-step6-actions">
                   <button
                     v-if="!isFreeEvent && !submitSuccess"
                     type="button"
@@ -954,6 +953,16 @@ onMounted(async () => {
 .reg-pill.is-muted { background: #f3eff0; color: #675a5c; }
 
 .reg-card-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding-top: 10px; border-top: 1px solid #f0e8e6; margin-top: 2px; }
+.reg-step6-actions { display: flex; align-items: center; gap: 8px; }
+.reg-step6-actions .reg-btn-outline,
+.reg-step6-actions .reg-btn-primary { min-height: 40px; white-space: nowrap; }
+@media (max-width: 600px) {
+  .reg-step6-footer { flex-direction: column; align-items: stretch; gap: 8px; }
+  .reg-step6-footer .reg-btn-back { align-self: flex-start; min-height: 30px; }
+  .reg-step6-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+  .reg-step6-actions .reg-btn-outline,
+  .reg-step6-actions .reg-btn-primary { padding-inline: 8px; font-size: 11.5px; text-align: center; }
+}
 .reg-btn-primary, .reg-btn-outline, .reg-btn-back {
   display: inline-flex;
   align-items: center;

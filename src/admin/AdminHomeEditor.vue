@@ -85,7 +85,7 @@ async function loadHome() {
   loading.value = true
   error.value = ''
   try {
-    const r2Res = await api('/api/admin/home')
+    const r2Res = await api('/api/admin/home', { cache: 'no-store' })
     if (r2Res.exists && r2Res.content) {
       ensureBrand(r2Res.content)
       content.value = r2Res.content

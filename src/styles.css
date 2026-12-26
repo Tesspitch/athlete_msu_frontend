@@ -157,8 +157,11 @@ button { font: inherit; cursor: pointer; }
 .site-footer { border-top: 4px solid var(--wine); background: var(--dark); color: white; }
 .footer-main { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 24px; padding-block: 40px 28px; }
 .footer-main nav { display: flex; flex-wrap: wrap; gap: 10px 19px; font-size: 14px; }
-.footer-right { display: grid; justify-items: end; gap: 14px; }
-.footer-socials { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.footer-right { display: grid; justify-items: end; gap: 12px; max-width: 480px; }
+.footer-contact-intro { display: grid; gap: 3px; text-align: right; }
+.footer-contact-intro strong { font-size: 14.5px; font-weight: 800; color: #ffffff; }
+.footer-contact-intro p { font-size: 13px; color: #e2cfd3; line-height: 1.5; }
+.footer-socials { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }
 .footer-social-link {
   display: inline-flex;
   align-items: center;
@@ -179,6 +182,8 @@ button { font: inherit; cursor: pointer; }
 }
 @media (max-width: 740px) {
   .footer-right { justify-items: start; }
+  .footer-contact-intro { text-align: left; }
+  .footer-socials { justify-content: flex-start; }
 }
 .footer-bottom { display: flex; justify-content: space-between; gap: 14px; padding-block: 17px; border-top: 1px solid #ffffff29; color: #e9cdd4; font-size: 12px; }
 

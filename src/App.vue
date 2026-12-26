@@ -30,7 +30,7 @@ const navigation = computed(() =>
 async function loadHome() {
   status.value = 'loading'
   try {
-    let response = await fetch(apiUrl('/api/v1/home'))
+    let response = await fetch(apiUrl('/api/v1/home'), { cache: 'no-store' })
     if (!response.ok) {
       response = await fetch(import.meta.env.BASE_URL + 'mock/home.json')
     }
@@ -132,9 +132,10 @@ onMounted(() => {
             <span><strong>{{ brand.name }}</strong><small>{{ brand.subtitle }}</small></span>
           </a>
           <div class="footer-right">
-            <nav v-if="navigation.length" aria-label="เมนูท้ายหน้า">
-              <a v-for="section in navigation" :key="section.id" :href="section.id === 'events' ? baseUrl + 'events/' : '#' + section.id">{{ navLabels[section.id] }}</a>
-            </nav>
+            <div class="footer-contact-intro">
+              <strong>ช่องทางติดต่อ</strong>
+              <p>ติดตามข่าวสาร ตารางฝึกซ้อม กิจกรรมวิ่ง และสอบถามข้อมูลเพิ่มเติมได้ผ่านช่องทางด้านล่าง</p>
+            </div>
             <div class="footer-socials" aria-label="ช่องทางติดต่อ">
               <a href="https://www.facebook.com/athletemsu/" target="_blank" rel="noopener noreferrer" class="footer-social-link" title="Facebook: athletemsu" aria-label="Facebook">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.5 22v-8.2h2.8l.4-3.2h-3.2V8.6c0-.9.3-1.6 1.6-1.6h1.7V4.1c-.3 0-1.3-.1-2.5-.1-2.5 0-4.1 1.5-4.1 4.2v2.4H7.5v3.2h2.7V22h3.3Z" /></svg>
