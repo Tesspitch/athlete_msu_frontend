@@ -44,7 +44,7 @@ async function loadHome() {
       brand.value = {
         name: content.brand.name || brand.value.name,
         subtitle: content.brand.subtitle || brand.value.subtitle,
-        logoUrl: content.brand.logoUrl || '',
+        logoUrl: content.brand.logoUrl ? apiUrl(content.brand.logoUrl) : '',
       }
     }
     status.value = 'ready'

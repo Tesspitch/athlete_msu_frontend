@@ -38,7 +38,11 @@ const member = ref(null)
 const searchQuery = ref('')
 const statusFilter = ref('ALL')
 const activeSection = ref('events')
-const sidebarOpen = ref(!window.matchMedia('(max-width: 740px)').matches)
+const isMobile = () => window.matchMedia('(max-width: 740px)').matches
+const sidebarOpen = ref(!isMobile())
+function closeSidebarOnMobile() {
+  if (isMobile()) sidebarOpen.value = false
+}
 const editTabs = [
   { id: 'general', text: 'ข้อมูลทั่วไป' },
   { id: 'details', text: 'รายละเอียด' },
@@ -183,29 +187,34 @@ function selectTrackSection() {
   activeSection.value = 'track'
   notice.value = ''
   error.value = ''
+  closeSidebarOnMobile()
 }
 
 function selectMembersSection() {
   activeSection.value = 'members'
   notice.value = ''
   error.value = ''
+  closeSidebarOnMobile()
 }
 
 function selectHomeSection() {
   activeSection.value = 'home'
   notice.value = ''
   error.value = ''
+  closeSidebarOnMobile()
 }
 
 function selectPromptPaySection() {
   activeSection.value = 'promptpay'
   notice.value = ''
   error.value = ''
+  closeSidebarOnMobile()
 }
 
 function selectEventsSection() {
   activeSection.value = 'events'
   openEvent(null)
+  closeSidebarOnMobile()
 }
 
 function hasDescriptionContent(node) {
@@ -447,6 +456,7 @@ function requireSignIn() {
 
 <template>
   <div v-if="member?.isAdmin" class="admin-shell" :class="{ 'sidebar-closed': !sidebarOpen }">
+    <div v-if="sidebarOpen" class="sidebar-backdrop" aria-hidden="true" @click="sidebarOpen = false"></div>
     <aside id="admin-sidebar" class="admin-sidebar" :class="{ 'is-collapsed': !sidebarOpen }">
       <div class="admin-sidebar-top">
         <a :href="homeUrl" class="admin-brand" :title="sidebarOpen ? undefined : brand.name">

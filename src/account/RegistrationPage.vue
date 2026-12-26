@@ -367,7 +367,7 @@ onMounted(async () => {
       </div>
     </header>
 
-    <section class="reg-hero" :style="{ backgroundImage: content?.event?.coverImage ? `linear-gradient(90deg, rgba(35,15,21,0.95) 0%, rgba(43,16,23,0.82) 55%, rgba(43,16,23,0.5) 100%), url('${content.event.coverImage}')` : `linear-gradient(90deg, rgba(35,15,21,0.95) 0%, rgba(43,16,23,0.82) 55%, rgba(43,16,23,0.5) 100%), url('${fallbackCover}')` }">
+    <section class="reg-hero" :style="{ backgroundImage: content?.event?.coverImage ? `linear-gradient(90deg, rgba(35,15,21,0.95) 0%, rgba(43,16,23,0.82) 55%, rgba(43,16,23,0.5) 100%), url('${apiUrl(content.event.coverImage)}')` : `linear-gradient(90deg, rgba(35,15,21,0.95) 0%, rgba(43,16,23,0.82) 55%, rgba(43,16,23,0.5) 100%), url('${fallbackCover}')` }">
       <div class="reg-wrap reg-hero-inner">
         <p class="reg-eyebrow">— ROAD RUN / MSU ATHLETICS</p>
         <h1>{{ content?.event?.title || 'สมัครกิจกรรมวิ่ง' }}</h1>
@@ -433,7 +433,7 @@ onMounted(async () => {
                   <ol v-else-if="block.type === 'orderedList'">
                     <li v-for="(li, liIdx) in block.content" :key="liIdx">{{ plainText(li) }}</li>
                   </ol>
-                  <img v-else-if="block.type === 'image' && block.attrs?.src" :src="block.attrs.src" :alt="block.attrs.alt || ''" @error="onCoverError" />
+                  <img v-else-if="block.type === 'image' && block.attrs?.src" :src="apiUrl(block.attrs.src)" :alt="block.attrs.alt || ''" @error="onCoverError" />
                 </template>
               </div>
               <p v-else class="reg-muted">ไม่มีรายละเอียดเพิ่มเติม</p>

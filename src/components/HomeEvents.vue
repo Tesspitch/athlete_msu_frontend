@@ -56,7 +56,7 @@ function registerUrl(event) {
 }
 
 function coverSrc(event) {
-  return event?.coverImage || fallbackCover
+  return event?.coverImage ? apiUrl(event.coverImage) : fallbackCover
 }
 
 function onCoverError(e) {

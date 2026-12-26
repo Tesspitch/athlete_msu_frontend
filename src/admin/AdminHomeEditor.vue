@@ -73,7 +73,7 @@ async function uploadImageToR2(event, imageObj, key) {
     if (!media.url?.startsWith('/api/admin/preview-media/')) {
       throw new Error('การตอบกลับจากพื้นที่จัดเก็บไม่ถูกต้อง')
     }
-    imageObj.url = media.url
+    imageObj.url = apiUrl(media.url)
     showResult('success', 'อัปโหลดรูปสำเร็จ', 'อย่าลืมกดปุ่ม “บันทึก” เพื่อยืนยันการเปลี่ยนแปลง')
   } catch (err) {
     uploadError.value = err.message || 'อัปโหลดรูปไม่สำเร็จ'
@@ -288,7 +288,7 @@ onMounted(async () => {
             <div class="cms-upload-field span-all">
               <span class="cms-field-label">โลโก้ (ไม่บังคับ — หากไม่อัปโหลดจะใช้ไอคอนเริ่มต้น)</span>
               <div class="cms-upload-control">
-                <img v-if="content.brand.logoUrl" :src="content.brand.logoUrl" alt="" class="cms-logo-thumb" />
+                <img v-if="content.brand.logoUrl" :src="apiUrl(content.brand.logoUrl)" alt="" class="cms-logo-thumb" />
                 <label class="secondary-button cms-upload-btn" :class="{ 'is-busy': uploadingKey === 'brand-logo' }">
                   <span>{{ uploadingKey === 'brand-logo' ? 'กำลังอัปโหลด…' : 'อัปโหลดโลโก้' }}</span>
                   <input class="admin-visually-hidden" type="file" accept="image/jpeg,image/png,image/webp" :disabled="Boolean(uploadingKey)" @change="uploadBrandLogo($event)" />
@@ -342,7 +342,7 @@ onMounted(async () => {
                 <div class="cms-upload-field">
                   <span class="cms-field-label">รูปพื้นหลัง</span>
                   <div class="cms-upload-control">
-                    <img v-if="slide.image?.url" :src="slide.image.url" alt="" class="cms-upload-thumb" />
+                    <img v-if="slide.image?.url" :src="apiUrl(slide.image.url)" alt="" class="cms-upload-thumb" />
                     <label class="secondary-button cms-upload-btn" :class="{ 'is-busy': uploadingKey === `banner-${slide.id}` }">
                       <span>{{ uploadingKey === `banner-${slide.id}` ? 'กำลังอัปโหลด…' : 'อัปโหลดรูปใหม่' }}</span>
                       <input class="admin-visually-hidden" type="file" accept="image/jpeg,image/png,image/webp" :disabled="Boolean(uploadingKey)" @change="uploadImageToR2($event, slide.image, `banner-${slide.id}`)" />
@@ -365,7 +365,7 @@ onMounted(async () => {
               <div class="cms-upload-field span-all">
                 <span class="cms-field-label">รูปประกอบ</span>
                 <div class="cms-upload-control">
-                  <img v-if="section.image?.url" :src="section.image.url" alt="" class="cms-upload-thumb" />
+                  <img v-if="section.image?.url" :src="apiUrl(section.image.url)" alt="" class="cms-upload-thumb" />
                   <label class="secondary-button cms-upload-btn" :class="{ 'is-busy': uploadingKey === `section-${section.id}` }">
                     <span>{{ uploadingKey === `section-${section.id}` ? 'กำลังอัปโหลด…' : 'อัปโหลดรูปใหม่' }}</span>
                     <input class="admin-visually-hidden" type="file" accept="image/jpeg,image/png,image/webp" :disabled="Boolean(uploadingKey)" @change="uploadImageToR2($event, section.image, `section-${section.id}`)" />
@@ -409,7 +409,7 @@ onMounted(async () => {
                   <div v-if="item.image" class="cms-upload-field span-all">
                     <span class="cms-field-label">รูปภาพ</span>
                     <div class="cms-upload-control">
-                      <img v-if="item.image?.url" :src="item.image.url" alt="" class="cms-upload-thumb" />
+                      <img v-if="item.image?.url" :src="apiUrl(item.image.url)" alt="" class="cms-upload-thumb" />
                       <label class="secondary-button cms-upload-btn" :class="{ 'is-busy': uploadingKey === `item-${item.id}` }">
                         <span>{{ uploadingKey === `item-${item.id}` ? 'กำลังอัปโหลด…' : 'อัปโหลดรูปใหม่' }}</span>
                         <input class="admin-visually-hidden" type="file" accept="image/jpeg,image/png,image/webp" :disabled="Boolean(uploadingKey)" @change="uploadImageToR2($event, item.image, `item-${item.id}`)" />
@@ -433,7 +433,7 @@ onMounted(async () => {
         </div>
         <div class="cms-live-frame">
           <div v-if="content.brand" class="cms-lp-navbar">
-            <img v-if="content.brand.logoUrl" :src="content.brand.logoUrl" alt="" class="cms-lp-logo-img" />
+            <img v-if="content.brand.logoUrl" :src="apiUrl(content.brand.logoUrl)" alt="" class="cms-lp-logo-img" />
             <span v-else class="cms-lp-logo-mark" aria-hidden="true">↗</span>
             <span class="cms-lp-brand-copy">
               <strong>{{ content.brand.name || 'ชมรมกรีฑา มมส.' }}</strong>
@@ -445,7 +445,7 @@ onMounted(async () => {
               <div
                 v-if="sec.type === 'banner' && sec.items?.[0]"
                 class="cms-lp-banner"
-                :style="{ backgroundImage: `linear-gradient(90deg, rgba(35,15,21,0.9), rgba(35,15,21,0.35)), url('${sec.items[0].image?.url || ''}')` }"
+                :style="{ backgroundImage: `linear-gradient(90deg, rgba(35,15,21,0.9), rgba(35,15,21,0.35)), url('${apiUrl(sec.items[0].image?.url || '')}')` }"
               >
                 <small>{{ sec.items[0].eyebrow }}</small>
                 <h4>{{ sec.items[0].title }}</h4>
@@ -457,7 +457,7 @@ onMounted(async () => {
               <div v-else-if="sec.type === 'richText'" class="cms-lp-section">
                 <small v-if="sec.eyebrow" class="cms-lp-eyebrow">{{ sec.eyebrow }}</small>
                 <h4>{{ sec.title }}</h4>
-                <img v-if="sec.image?.url" :src="sec.image.url" alt="" class="cms-lp-photo" />
+                <img v-if="sec.image?.url" :src="apiUrl(sec.image.url)" alt="" class="cms-lp-photo" />
                 <p v-for="(block, bIdx) in sec.blocks" :key="bIdx" class="cms-lp-text">{{ block.text }}</p>
               </div>
 
@@ -466,7 +466,7 @@ onMounted(async () => {
                 <h4>{{ sec.title }}</h4>
                 <div v-if="sec.items?.length" class="cms-lp-grid" :class="{ 'is-portrait': sec.type === 'members' }">
                   <div v-for="item in sec.items.slice(0, 4)" :key="'lp-' + item.id" class="cms-lp-mini">
-                    <img v-if="item.image?.url" :src="item.image.url" alt="" />
+                    <img v-if="item.image?.url" :src="apiUrl(item.image.url)" alt="" />
                     <strong>{{ item.title || item.name }}</strong>
                     <span v-if="item.role || item.category">{{ item.role || item.category }}</span>
                   </div>

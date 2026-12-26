@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { api, baseUrl, currentMember, loginLink } from '../account/authClient.js'
+import { apiUrl } from '../config/api.js'
 import { useBrand } from '../composables/useBrand.js'
 
 const { brand } = useBrand()
@@ -65,7 +66,7 @@ function registerUrl(event) {
 
 function coverSrc(event) {
   // Public visitors fall back cleanly if an admin-only preview-media URL is blocked
-  return event?.coverImage || fallbackCover
+  return event?.coverImage ? apiUrl(event.coverImage) : fallbackCover
 }
 
 function onCoverError(e) {
