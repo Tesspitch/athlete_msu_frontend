@@ -1,0 +1,18 @@
+:root {
+  font-family: "Noto Sans Thai Variable", "Leelawadee UI", Tahoma, sans-serif;
+  --ink: #271b1d;
+  --muted: #675a5c;
+  --wine: #c22133;
+  --wine-hover: #a4192a;
+  --dark: #2e171b;
+  --paper: #f5f1ed;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+}

@@ -1,0 +1,205 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-24T00:00:00Z",
+  "sections": [
+    {
+      "id": "banner",
+      "type": "banner",
+      "enabled": true,
+      "items": [
+        {
+          "id": "club-intro",
+          "eyebrow": "Mahasarakham University / Track & Field",
+          "title": "MSU ATHLETICS",
+          "subtitle": "ชมรมกรีฑา มหาวิทยาลัยมหาสารคาม",
+          "description": "พบกับเรื่องราวของชมรม นักกีฬา และกิจกรรมกรีฑาในมหาวิทยาลัย",
+          "image": {
+            "url": "/mock/images/banner-track.jpg",
+            "alt": "นักกีฬาชมรมกำลังวิ่งบนลู่"
+          },
+          "cta": {
+            "label": "ดูกิจกรรม",
+            "href": "#events"
+          },
+          "secondaryCta": {
+            "label": "รู้จักชมรม",
+            "href": "#history"
+          }
+        },
+        {
+          "id": "club-training",
+          "eyebrow": "MSU Athletics Club",
+          "title": "ฝึกซ้อมกับชมรม",
+          "subtitle": "พบเพื่อนร่วมลู่ที่สนามกรีฑา มมส.",
+          "description": "ติดตามกำหนดการฝึกซ้อมและกิจกรรมของชมรม",
+          "image": {
+            "url": "/mock/images/club-training.jpg",
+            "alt": "สมาชิกชมรมพบกันที่สนามกรีฑา"
+          },
+          "cta": {
+            "label": "ดูกิจกรรม",
+            "href": "#events"
+          }
+        }
+      ]
+    },
+    {
+      "id": "history",
+      "type": "richText",
+      "enabled": true,
+      "eyebrow": "About the Club",
+      "title": "ประวัติชมรม",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "ชมรมกรีฑามหาวิทยาลัยมหาสารคามเป็นพื้นที่สำหรับนิสิตที่สนใจการวิ่งและกรีฑา มาฝึกซ้อมร่วมกันและพัฒนาทักษะตามประเภทกีฬาที่สนใจ"
+        },
+        {
+          "type": "paragraph",
+          "text": "ชมรมจัดกิจกรรมฝึกซ้อมและเตรียมความพร้อมสำหรับการลงแข่งขัน พร้อมเปิดโอกาสให้สมาชิกใหม่ได้ทำความรู้จักกับกรีฑา"
+        }
+      ],
+      "tags": ["วิ่งลู่", "ฝึกซ้อม", "แข่งขัน"],
+      "image": {
+        "url": "/mock/images/club-training.jpg",
+        "alt": "สมาชิกชมรมฝึกซ้อมร่วมกันในสนามกรีฑา"
+      }
+    },
+    {
+      "id": "achievements",
+      "type": "achievements",
+      "enabled": true,
+      "title": "ผลงานชมรม",
+      "items": [
+        {
+          "id": "university-track",
+          "category": "การแข่งขัน",
+          "title": "กรีฑาระดับมหาวิทยาลัย",
+          "description": "ตัวอย่างการ์ดสรุปผลงานนักกีฬาประเภทลู่"
+        },
+        {
+          "id": "relay",
+          "category": "ทีมผลัด",
+          "title": "ผลงานทีมวิ่งผลัด",
+          "description": "ตัวอย่างการ์ดสรุปผลงานทีมวิ่งผลัดของชมรม"
+        },
+        {
+          "id": "club-activity",
+          "category": "กิจกรรม",
+          "title": "กิจกรรมชมรม",
+          "description": "ตัวอย่างการ์ดสรุปกิจกรรมฝึกซ้อมและการพัฒนานักกีฬา"
+        }
+      ]
+    },
+    {
+      "id": "events",
+      "type": "events",
+      "enabled": true,
+      "eyebrow": "Events & Meets",
+      "title": "อีเวนต์และการแข่งขัน",
+      "items": [
+        {
+          "id": "track-practice",
+          "startsAt": "2027-01-09T16:30:00+07:00",
+          "title": "เปิดลู่ซ้อมกรีฑา",
+          "description": "ฝึกซ้อมร่วมกันที่สนามกรีฑามหาวิทยาลัย"
+        },
+        {
+          "id": "club-time-trial",
+          "startsAt": "2027-01-16T16:30:00+07:00",
+          "title": "ทดสอบเวลาวิ่งภายในชมรม",
+          "description": "จับเวลาการวิ่งเพื่อใช้วางแผนการฝึกซ้อม"
+        }
+      ],
+      "featured": {
+        "label": "กิจกรรมเด่น",
+        "title": "วิ่งการกุศลกับชมรม",
+        "description": "ตัวอย่างการ์ดประชาสัมพันธ์กิจกรรมสำหรับเชื่อมหน้ารับสมัครในภายหลัง"
+      }
+    },
+    {
+      "id": "members",
+      "type": "members",
+      "enabled": true,
+      "eyebrow": "The Team",
+      "title": "สมาชิกชมรม",
+      "items": [
+        {
+          "id": "member-01",
+          "name": "สมาชิกตัวอย่าง 1",
+          "role": "ประธานชมรม",
+          "description": "ประสานงานกิจกรรมและการฝึกซ้อม",
+          "image": {
+            "url": "/mock/images/member-01.jpg",
+            "alt": "ภาพประกอบสมาชิกชมรมคนที่หนึ่ง"
+          }
+        },
+        {
+          "id": "member-02",
+          "name": "สมาชิกตัวอย่าง 2",
+          "role": "นักกีฬาวิ่งระยะสั้น",
+          "description": "ฝึกซ้อมวิ่งระยะ 100 และ 200 เมตร",
+          "image": {
+            "url": "/mock/images/member-02.jpg",
+            "alt": "ภาพประกอบสมาชิกชมรมคนที่สอง"
+          }
+        },
+        {
+          "id": "member-03",
+          "name": "สมาชิกตัวอย่าง 3",
+          "role": "นักกีฬาวิ่งผลัด",
+          "description": "ฝึกซ้อมกับทีมวิ่งผลัดของชมรม",
+          "image": {
+            "url": "/mock/images/member-03.jpg",
+            "alt": "ภาพประกอบสมาชิกชมรมคนที่สาม"
+          }
+        }
+      ]
+    },
+    {
+      "id": "blog",
+      "type": "blog",
+      "enabled": true,
+      "eyebrow": "From the Track",
+      "title": "บล็อก",
+      "items": [
+        {
+          "id": "warm-up",
+          "slug": "warm-up-before-running",
+          "publishedAt": "2026-12-21T08:00:00+07:00",
+          "category": "การฝึกซ้อม",
+          "title": "เตรียมตัวก่อนลงลู่",
+          "excerpt": "สิ่งที่ควรเตรียมก่อนมาฝึกซ้อมในสนามกรีฑาครั้งแรก",
+          "image": {
+            "url": "/mock/images/blog-warm-up.jpg",
+            "alt": "นักกีฬาวอร์มอัปก่อนลงลู่"
+          }
+        },
+        {
+          "id": "relay-practice",
+          "slug": "relay-practice",
+          "publishedAt": "2026-12-18T08:00:00+07:00",
+          "category": "จากสนาม",
+          "title": "หนึ่งวันกับทีมวิ่งผลัด",
+          "excerpt": "บรรยากาศการฝึกส่งไม้และซ้อมร่วมกันของทีมผลัด",
+          "image": {
+            "url": "/mock/images/blog-relay.jpg",
+            "alt": "นักกีฬาฝึกส่งไม้ผลัด"
+          }
+        },
+        {
+          "id": "track-gear",
+          "slug": "track-practice-gear",
+          "publishedAt": "2026-12-15T08:00:00+07:00",
+          "category": "อุปกรณ์",
+          "title": "จัดกระเป๋าไปซ้อมกรีฑา",
+          "excerpt": "รายการอุปกรณ์พื้นฐานสำหรับวันฝึกซ้อม",
+          "image": {
+            "url": "/mock/images/blog-gear.jpg",
+            "alt": "รองเท้าวิ่งและเสื้อซ้อมกรีฑา"
+          }
+        }
+      ]
+    }
+  ]
+}

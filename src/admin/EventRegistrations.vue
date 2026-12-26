@@ -1,0 +1,244 @@
+<script setup>
+import { computed, nextTick, ref, watch } from 'vue'
+import { loadDatabaseEvent, reviewSlip, slipImageUrl } from './adminApi.js'
+import ConfirmModal from '../components/ConfirmModal.vue'
+import * as XLSX from 'xlsx'
+
+const props = defineProps({
+  eventId: { type: String, required: true },
+  eventTitle: { type: String, default: 'registrations' },
+  registrations: { type: Array, required: true },
+  distances: { type: Array, required: true },
+})
+const emit = defineEmits(['update-registrations', 'session-expired'])
+const query = ref('')
+const distance = ref('')
+const payment = ref('')
+const selectedId = ref(null)
+const heading = ref(null)
+const imageState = ref('loading')
+const saving = ref(false)
+const error = ref('')
+const notice = ref('')
+const confirmDialog = ref({ open: false, title: '', message: '', confirmText: 'ยืนยัน', tone: 'primary', action: null })
+const paymentLabels = { PAID: 'ชำระแล้ว', PENDING: 'รอชำระ', UNDER_REVIEW: 'รอตรวจสลิป', FREE: 'ฟรี', REJECTED: 'สลิปไม่ผ่าน' }
+const registrationLabels = { CONFIRMED: 'ยืนยันแล้ว', PENDING_PAYMENT: 'รอชำระเงิน', CANCELLED: 'ยกเลิก', EXPIRED: 'หมดเวลาชำระ' }
+const slipLabels = { PENDING: 'รอตรวจสลิป', APPROVED: 'อนุมัติแล้ว', REJECTED: 'ไม่อนุมัติ' }
+const reviewed = computed(() => props.registrations.find(({ id }) => id === selectedId.value))
+const canReview = computed(() => reviewed.value?.slipStatus === 'PENDING' && reviewed.value.paymentStatus === 'UNDER_REVIEW' && reviewed.value.registrationStatus === 'PENDING_PAYMENT' && Number(reviewed.value.amount) > 0)
+const slipDateFormat = new Intl.DateTimeFormat('th-TH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Bangkok' })
+watch(() => reviewed.value?.slipId, () => { imageState.value = 'loading' })
+const shown = computed(() => {
+  const term = query.value.trim().toLocaleLowerCase()
+  return props.registrations.filter((row) =>
+    (!distance.value || row.distanceId === distance.value) &&
+    (!payment.value || row.paymentStatus === payment.value) &&
+    (!term || [row.name, row.id, row.bibNumber].some((value) => value?.toLocaleLowerCase().includes(term))),
+  )
+})
+
+function exportExcel() {
+  if (!shown.value.length) return
+  const distanceMap = new Map(props.distances.map((d) => [d.id, d.name]))
+  const rows = shown.value.map((row, index) => ({
+    'ลำดับ': index + 1,
+    'เลข BIB': row.bibNumber ? String(row.bibNumber) : '',
+    'เพศ': row.genderName || '',
+    'ระยะ': distanceMap.get(row.distanceId) || '',
+    'ชื่อ-นามสกุล': row.name || '',
+    'เลขบัตรประชาชน': row.nid ? String(row.nid) : '',
+    'สถานะการจ่ายเงิน': paymentLabels[row.paymentStatus] || row.paymentStatus || '',
+  }))
+  const sheet = XLSX.utils.json_to_sheet(rows)
+  sheet['!cols'] = [
+    { wch: 8 },
+    { wch: 12 },
+    { wch: 10 },
+    { wch: 14 },
+    { wch: 26 },
+    { wch: 18 },
+    { wch: 16 },
+  ]
+  const workbook = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(workbook, sheet, 'รายชื่อผู้สมัคร')
+  const safeName = (props.eventTitle || 'registrations').replace(/[\\/:*?"<>|]+/g, '_').trim()
+  XLSX.writeFile(workbook, `${safeName}-registrations.xlsx`)
+}
+
+async function openReview(id) {
+  selectedId.value = id
+  error.value = ''
+  notice.value = ''
+  await nextTick()
+  heading.value?.focus()
+}
+
+function submitDecision(action) {
+  if (saving.value || !canReview.value || (action === 'approve' && imageState.value !== 'ready')) return
+  const approving = action === 'approve'
+  const row = reviewed.value
+  confirmDialog.value = {
+    open: true,
+    title: approving ? 'ยืนยันอนุมัติสลิปและใบสมัคร' : 'ยืนยันไม่อนุมัติสลิป',
+    message: approving
+      ? `ผู้สมัคร: ${row.name} · ยอด ${row.amount} บาท — ระบบจะยืนยันใบสมัครและออกเลขบิบให้อัตโนมัติ`
+      : `ผู้สมัคร: ${row.name} · ยอด ${row.amount} บาท — ใบสมัครจะกลับไปรอให้ผู้สมัครแนบสลิปใหม่`,
+    confirmText: approving ? 'อนุมัติสลิป' : 'ไม่อนุมัติ',
+    tone: approving ? 'primary' : 'danger',
+    action,
+  }
+}
+
+function closeConfirm() {
+  confirmDialog.value = { ...confirmDialog.value, open: false, action: null }
+}
+
+async function performDecision() {
+  const action = confirmDialog.value.action
+  closeConfirm()
+  if (!action || saving.value || !canReview.value) return
+  const approving = action === 'approve'
+  const row = reviewed.value
+  const eventId = props.eventId
+  saving.value = true
+  error.value = ''
+  try {
+    const result = await reviewSlip(eventId, row, action)
+    emit('update-registrations', eventId, props.registrations.map((item) => item.id === row.id ? { ...item, ...result } : item))
+    notice.value = approving
+      ? `อนุมัติสลิปและยืนยันใบสมัครแล้ว${result.bibNumber ? ` (BIB: ${result.bibNumber})` : ''}`
+      : 'บันทึกผลไม่อนุมัติแล้ว ใบสมัครยังรอชำระเงิน'
+  } catch (failure) {
+    if (failure.status === 401) emit('session-expired')
+    else {
+      error.value = failure.message
+      if (failure.status === 409) {
+        try {
+          const latest = await loadDatabaseEvent(eventId)
+          emit('update-registrations', eventId, latest.registrations)
+        } catch (refreshFailure) {
+          if (refreshFailure.status === 401) emit('session-expired')
+          else error.value = refreshFailure.message
+        }
+      }
+    }
+  } finally {
+    saving.value = false
+  }
+}
+</script>
+
+<template>
+  <section v-if="reviewed" class="admin-panel" aria-labelledby="slip-review-heading">
+    <button class="back-link" type="button" :disabled="saving" @click="openReview(null)">← รายชื่อผู้สมัคร</button>
+    <div class="section-heading">
+      <h2 id="slip-review-heading" ref="heading" tabindex="-1">ตรวจสอบสลิป</h2>
+      <span v-if="reviewed.slipStatus" class="status" :class="{positive: reviewed.slipStatus === 'APPROVED'}">{{ slipLabels[reviewed.slipStatus] || reviewed.slipStatus }}</span>
+    </div>
+    <p v-if="error" class="message message-error" role="alert">{{ error }}</p>
+    <p v-if="notice" class="message message-success" role="status">{{ notice }}</p>
+    <div class="slip-review-grid">
+      <div class="slip-preview">
+        <template v-if="reviewed.slipId">
+          <p v-if="imageState === 'loading'" class="muted" role="status">กำลังโหลดรูปสลิป…</p>
+          <p v-if="imageState === 'error'" role="alert">เปิดไฟล์สลิปไม่ได้ กรุณาตรวจไฟล์และการเชื่อมต่อพื้นที่จัดเก็บ</p>
+          <img v-if="imageState !== 'error'" v-show="imageState === 'ready'" :key="reviewed.slipId" :src="slipImageUrl(eventId, reviewed)" alt="หลักฐานการชำระเงิน" @load="imageState = 'ready'" @error="imageState = 'error'">
+        </template>
+        <p v-else class="muted">ยังไม่มีสลิปสำหรับใบสมัครนี้</p>
+      </div>
+      <div class="slip-review-details">
+        <dl class="read-grid">
+          <div><dt>ใบสมัคร</dt><dd>{{ reviewed.id }}</dd></div>
+          <div><dt>ผู้สมัคร</dt><dd>{{ reviewed.name }}</dd></div>
+          <div><dt>ยอดที่ต้องชำระ</dt><dd>{{ reviewed.amount }} บาท</dd></div>
+          <div><dt>การชำระเงิน</dt><dd>{{ paymentLabels[reviewed.paymentStatus] || reviewed.paymentStatus }}</dd></div>
+          <div v-if="reviewed.slipUploadedAt" class="span-all"><dt>เวลาที่ส่งสลิป (เวลาไทย)</dt><dd>{{ slipDateFormat.format(new Date(reviewed.slipUploadedAt)) }}</dd></div>
+        </dl>
+        <a v-if="imageState === 'ready' && reviewed.slipId" class="back-link" :href="slipImageUrl(eventId, reviewed)" target="_blank" rel="noopener noreferrer">เปิดรูปขนาดเต็ม ↗</a>
+        <div v-if="canReview" class="slip-review-actions">
+          <p class="muted">ตรวจยอดและบัญชีผู้รับกับรายการโอนก่อนอนุมัติ</p>
+          <div class="publication-actions">
+            <button type="button" class="secondary-button" :disabled="saving || imageState === 'loading'" @click="submitDecision('reject')">ไม่อนุมัติ</button>
+            <button type="button" class="primary-button" :disabled="saving || imageState !== 'ready'" @click="submitDecision('approve')">{{ saving ? 'กำลังบันทึก…' : 'อนุมัติ' }}</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section v-else class="admin-panel" aria-labelledby="registrations-heading">
+    <div class="section-heading">
+      <h2 id="registrations-heading" ref="heading" tabindex="-1">รายชื่อผู้สมัคร</h2>
+      <div class="reg-head-tools">
+        <span class="muted">{{ shown.length }} จาก {{ registrations.length }} รายการ</span>
+        <button type="button" class="secondary-button reg-export-btn" :disabled="!shown.length" @click="exportExcel">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" /></svg>
+          <span>Export Excel</span>
+        </button>
+      </div>
+    </div>
+    <div class="form-grid three-columns">
+      <label>ค้นหาผู้สมัคร <input v-model="query" type="search" placeholder="ชื่อ เลขใบสมัคร หรือ BIB"></label>
+      <label>ระยะ <select v-model="distance"><option value="">ทุกระยะ</option><option v-for="item in distances" :key="item.id" :value="item.id">{{ item.name }}</option></select></label>
+      <label>การชำระเงิน <select v-model="payment"><option value="">ทุกสถานะ</option><option v-for="(label, value) in paymentLabels" :key="value" :value="value">{{ label }}</option></select></label>
+    </div>
+    <div v-if="shown.length" class="table-scroll registration-table">
+      <table>
+        <thead><tr><th scope="col">ใบสมัคร</th><th scope="col">ผู้สมัคร</th><th scope="col">BIB</th><th scope="col">ระยะ</th><th scope="col">สถานะสมัคร</th><th scope="col">การชำระเงิน</th><th scope="col">ยอด (บาท)</th><th scope="col">จัดการ</th></tr></thead>
+        <tbody>
+          <tr v-for="row in shown" :key="row.id">
+            <td><strong>#{{ row.id }}</strong></td>
+            <td><strong>{{ row.name }}</strong><div v-if="row.ageGroupName" class="muted" style="font-size: 11.5px;">{{ row.ageGroupName }}</div></td>
+            <td><strong v-if="row.bibNumber">{{ row.bibNumber }}</strong><span v-else class="muted">ยังไม่ได้จัดเลข</span></td>
+            <td>{{ distances.find(({ id }) => id === row.distanceId)?.name || '—' }}</td>
+            <td>{{ registrationLabels[row.registrationStatus] || row.registrationStatus }}</td>
+            <td><span class="status" :class="{ positive: ['PAID', 'FREE'].includes(row.paymentStatus) }">{{ paymentLabels[row.paymentStatus] || row.paymentStatus }}</span></td>
+            <td>{{ row.amount }}</td>
+            <td style="white-space: nowrap;">
+              <button v-if="row.slipId" type="button" class="secondary-button reg-slip-btn" :aria-label="`ดูสลิปของ ${row.name} ใบสมัคร ${row.id}`" @click="openReview(row.id)">ดูสลิป</button>
+              <span v-else class="muted">—</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p v-else class="muted field-note">{{ registrations.length ? 'ไม่พบรายชื่อที่ตรงกับตัวกรอง' : 'ยังไม่มีผู้สมัครในกิจกรรมนี้' }}</p>
+  </section>
+  <ConfirmModal
+    :open="confirmDialog.open"
+    :title="confirmDialog.title"
+    :message="confirmDialog.message"
+    :confirm-text="confirmDialog.confirmText"
+    :tone="confirmDialog.tone"
+    @confirm="performDecision"
+    @cancel="closeConfirm"
+  />
+</template>
+
+<style scoped>
+.reg-head-tools {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.reg-export-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 5px 12px;
+  font-size: 12.5px;
+}
+.reg-slip-btn {
+  min-height: 30px;
+  padding: 4px 12px;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.registration-table th,
+.registration-table td {
+  vertical-align: middle;
+  white-space: nowrap;
+}
+</style>

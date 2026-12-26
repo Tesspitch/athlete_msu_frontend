@@ -1,0 +1,396 @@
+<script setup>
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { baseUrl } from '../account/authClient.js'
+
+const props = defineProps({ section: { type: Object, required: true } })
+
+const endpoint = import.meta.env.VITE_EVENTS_API_URL?.trim() ?? '/api/v1/events'
+const fallbackCover = baseUrl + 'mock/images/banner-track.jpg'
+const events = ref([])
+const status = ref(endpoint ? 'loading' : 'examples')
+
+const items = computed(() =>
+  status.value === 'examples' ? props.section.items ?? [] : events.value,
+)
+
+const featuredItem = computed(() => {
+  if (status.value === 'examples') {
+    return items.value[0] ?? null
+  }
+  return items.value.find((item) => item.status === 'PUBLISHED') ?? items.value[0] ?? null
+})
+
+const otherItems = computed(() => {
+  const featuredId = featuredItem.value?.id
+  return items.value.filter((item) => item.id !== featuredId).slice(0, 3)
+})
+
+function formatThaiDate(value) {
+  if (!value) return 'ยังไม่กำหนด'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value
+  return date.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
+function distanceSummary(event) {
+  if (!event?.distances?.length) return ''
+  return event.distances.map((d) => d.name).filter(Boolean).join(' / ')
+}
+
+function regisWindowText(event) {
+  if (!event?.registrationStartsAt) return ''
+  const start = formatThaiDate(event.registrationStartsAt)
+  if (!event.registrationEndsAt) return `เปิดรับสมัคร ${start} เป็นต้นไป`
+  return `เปิดรับสมัคร ${start} – ${formatThaiDate(event.registrationEndsAt)}`
+}
+
+function statusLabel(event) {
+  if (status.value === 'examples') return 'ตัวอย่าง'
+  if (event.status === 'COMPLETED') return 'จบกิจกรรม'
+  return event.registrationOpen ? 'เปิดรับสมัคร' : 'เผยแพร่แล้ว'
+}
+
+function registerUrl(event) {
+  return `${baseUrl}register/?event=${encodeURIComponent(event.id)}`
+}
+
+function coverSrc(event) {
+  return event?.coverImage || fallbackCover
+}
+
+function onCoverError(e) {
+  if (e.target.src !== location.origin + fallbackCover) {
+    e.target.src = fallbackCover
+  }
+}
+
+let request
+
+onMounted(async () => {
+  if (!endpoint) return
+
+  request = new AbortController()
+  try {
+    const response = await fetch(endpoint, { signal: request.signal })
+    if (!response.ok) throw new Error('Unable to load events')
+
+    const result = await response.json()
+    if (!Array.isArray(result.items) || !result.items.every((item) =>
+      typeof item?.id === 'string'
+      && typeof item.title === 'string'
+      && typeof item.startsAt === 'string'
+      && Number.isFinite(Date.parse(item.startsAt))
+      && (item.description == null || typeof item.description === 'string'),
+    )) {
+      throw new Error('Invalid events payload')
+    }
+
+    events.value = result.items
+    status.value = events.value.length ? 'live' : 'examples'
+  } catch {
+    if (!request.signal.aborted) status.value = 'examples'
+  }
+})
+
+onBeforeUnmount(() => request?.abort())
+</script>
+
+<template>
+  <div class="home-events-block">
+    <p v-if="status === 'loading'" class="events-note" role="status">กำลังโหลดกิจกรรม…</p>
+    <template v-else>
+      <div class="home-events-toolbar">
+        <p v-if="status === 'examples'" class="events-note">
+          {{ items.length ? 'รายการตัวอย่าง' : 'ยังไม่มีกิจกรรมที่เผยแพร่' }}
+        </p>
+        <span v-else class="events-note">คัดสรรงานวิ่งล่าสุดจากชมรมกรีฑา มมส.</span>
+        <a :href="baseUrl + 'events/'" class="home-events-all">ดูกิจกรรมทั้งหมด <span aria-hidden="true">→</span></a>
+      </div>
+
+      <article v-if="featuredItem" class="he-featured">
+        <div class="he-featured-media">
+          <img :src="coverSrc(featuredItem)" :alt="featuredItem.title" @error="onCoverError" />
+        </div>
+        <div class="he-featured-body">
+          <div class="he-badges">
+            <span class="he-badge" :class="featuredItem.status === 'COMPLETED' ? 'is-muted' : 'is-open'">{{ statusLabel(featuredItem) }}</span>
+            <span class="he-badge is-rose">วิ่งถนน</span>
+          </div>
+          <h3>{{ featuredItem.title }}</h3>
+          <p class="he-meta">
+            <strong>{{ formatThaiDate(featuredItem.startsAt) }}</strong>
+            <span v-if="featuredItem.location || featuredItem.description"> · {{ featuredItem.location || featuredItem.description }}</span>
+          </p>
+          <p v-if="distanceSummary(featuredItem) || regisWindowText(featuredItem)" class="he-sub">
+            <span v-if="distanceSummary(featuredItem)">{{ distanceSummary(featuredItem) }}</span>
+            <span v-if="distanceSummary(featuredItem) && regisWindowText(featuredItem)"> · </span>
+            <span>{{ regisWindowText(featuredItem) }}</span>
+          </p>
+          <p v-if="featuredItem.organizerName" class="he-organizer">จัดโดย {{ featuredItem.organizerName }}</p>
+          <a
+            v-if="status === 'live'"
+            :href="registerUrl(featuredItem)"
+            class="he-cta-primary"
+          >
+            {{ featuredItem.status === 'COMPLETED' ? 'ดูข้อมูลงานที่ผ่านมา' : 'ดูรายละเอียดงาน' }} <span aria-hidden="true">→</span>
+          </a>
+        </div>
+      </article>
+
+      <div v-if="otherItems.length" class="he-grid">
+        <article v-for="item in otherItems" :key="item.id" class="he-card">
+          <div class="he-card-media">
+            <img :src="coverSrc(item)" :alt="item.title" loading="lazy" @error="onCoverError" />
+          </div>
+          <div class="he-card-body">
+            <span class="he-badge" :class="item.status === 'COMPLETED' ? 'is-muted' : 'is-open'">{{ statusLabel(item) }}</span>
+            <h3>{{ item.title }}</h3>
+            <p class="he-card-meta">
+              <span>{{ formatThaiDate(item.startsAt) }}</span>
+              <span v-if="distanceSummary(item)"> · {{ distanceSummary(item) }}</span>
+            </p>
+            <p v-if="item.location || item.description" class="he-card-loc">{{ item.location || item.description }}</p>
+            <a
+              v-if="status === 'live'"
+              :href="registerUrl(item)"
+              class="he-cta-outline"
+            >
+              {{ item.status === 'COMPLETED' ? 'ดูข้อมูลงานที่ผ่านมา' : 'ดูรายละเอียด' }} <span aria-hidden="true">→</span>
+            </a>
+          </div>
+        </article>
+      </div>
+    </template>
+  </div>
+</template>
+
+<style scoped>
+.home-events-block {
+  margin-top: 16px;
+  display: grid;
+  gap: 18px;
+}
+
+.home-events-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+.home-events-toolbar .events-note {
+  margin-top: 0;
+  font-size: 14px;
+  color: #e6ccd3;
+}
+
+.home-events-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #ffd1da;
+  font-size: 13.5px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.home-events-all:hover {
+  color: #ffffff;
+  text-decoration: underline;
+}
+
+.he-featured {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  background: #ffffff;
+  color: #271b1d;
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.24);
+}
+
+.he-featured-media {
+  min-height: 250px;
+  background: #3a1a23;
+}
+
+.he-featured-media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.he-featured-body {
+  padding: clamp(22px, 3vw, 32px);
+  display: grid;
+  align-content: center;
+  gap: 9px;
+}
+
+.he-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.he-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.he-badge.is-open { background: #e8f8ee; color: #16794a; }
+.he-badge.is-rose { background: #fbecef; color: #c22133; }
+.he-badge.is-muted { background: #f2edee; color: #675a5c; }
+
+.he-featured-body h3 {
+  margin: 0;
+  font-size: clamp(23px, 2.6vw, 30px);
+  font-weight: 850;
+  line-height: 1.25;
+  color: #271b1d;
+}
+
+.he-meta {
+  margin: 0;
+  font-size: 14px !important;
+  color: #3d2e31;
+}
+
+.he-sub {
+  margin: 0;
+  font-size: 13px !important;
+  color: #7e7073;
+}
+
+.he-organizer {
+  margin: 0;
+  font-size: 12px !important;
+  font-weight: 600;
+  color: #5b4c4f;
+}
+
+.he-cta-primary,
+.he-cta-outline {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 8px 16px;
+  border-radius: 5px;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  margin-top: 6px;
+  transition: background-color 180ms ease, border-color 180ms ease, transform 180ms ease;
+}
+
+.he-cta-primary {
+  background: #c22133;
+  color: #ffffff;
+}
+
+.he-cta-primary:hover {
+  background: #a4192a;
+}
+
+.he-cta-outline {
+  border: 1px solid #e4c6cc;
+  background: #ffffff;
+  color: #c22133;
+}
+
+.he-cta-outline:hover {
+  background: #fbecef;
+  border-color: #c22133;
+}
+
+.he-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.he-card {
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+  color: #271b1d;
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.18);
+  transition: transform 200ms ease, box-shadow 200ms ease;
+}
+
+.he-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.28);
+}
+
+.he-card-media {
+  aspect-ratio: 16 / 9;
+  background: #3a1a23;
+  overflow: hidden;
+}
+
+.he-card-media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.he-card-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 14px 16px 18px;
+}
+
+.he-card-body h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.3;
+  color: #271b1d;
+}
+
+.he-card-meta,
+.he-card-loc {
+  margin: 0;
+  font-size: 12.5px !important;
+  color: #7e7073;
+  line-height: 1.45 !important;
+}
+
+.he-card-body .he-cta-outline {
+  margin-top: auto;
+  min-height: 34px;
+  padding: 6px 13px;
+  font-size: 12.5px;
+}
+
+@media (max-width: 860px) {
+  .he-featured {
+    grid-template-columns: 1fr;
+  }
+  .he-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .he-grid {
+    grid-template-columns: 1fr;
+  }
+}
+</style>
