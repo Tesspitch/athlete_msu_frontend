@@ -85,6 +85,12 @@ function clampOffsets() {
 
 watch(zoom, () => clampOffsets())
 
+const minZoom = computed(() => {
+  if (!natW.value || !natH.value) return 1
+  const imgRatio = natW.value / natH.value
+  return Number(Math.min(1, imgRatio / props.aspect, props.aspect / imgRatio).toFixed(3))
+})
+
 const imageStyle = computed(() => {
   if (!natW.value || !natH.value) return { opacity: 0 }
   const imgRatio = natW.value / natH.value
@@ -121,8 +127,14 @@ function onPointerUp() {
 
 function onWheel(event) {
   event.preventDefault()
-  const delta = event.deltaY > 0 ? -0.1 : 0.1
-  zoom.value = Math.max(1, Math.min(3, Number((zoom.value + delta).toFixed(2))))
+  const delta = event.deltaY > 0 ? -0.08 : 0.08
+  zoom.value = Math.max(minZoom.value, Math.min(3, Number((zoom.value + delta).toFixed(3))))
+}
+
+function fitWholeImage() {
+  zoom.value = minZoom.value
+  offsetX.value = 0
+  offsetY.value = 0
 }
 
 function resetPosition() {
@@ -137,12 +149,10 @@ async function applyCrop() {
   if (!m) return
   processing.value = true
   try {
-    const srcX = (m.drawW / 2 - m.stageW / 2 - offsetX.value) / m.scale
-    const srcY = (m.drawH / 2 - m.stageH / 2 - offsetY.value) / m.scale
-    const srcW = m.stageW / m.scale
-    const srcH = m.stageH / m.scale
-    const outW = Math.min(props.outputWidth, Math.max(1, Math.round(srcW)))
-    const outH = Math.max(1, Math.round(outW * (srcH / srcW)))
+    const stageRatio = m.stageW / m.stageH
+    const outW = Math.min(props.outputWidth, Math.max(640, Math.round(m.stageW / m.scale)))
+    const outH = Math.max(1, Math.round(outW / stageRatio))
+    const k = outW / m.stageW
 
     const bitmap = await createImageBitmap(props.file)
     const canvas = document.createElement('canvas')
@@ -155,10 +165,26 @@ async function applyCrop() {
       return
     }
     if (!props.preserveAlpha) {
-      ctx.fillStyle = '#ffffff'
-      ctx.fillRect(0, 0, outW, outH)
+      if (zoom.value < 0.999) {
+        ctx.fillStyle = '#1b0d11'
+        ctx.fillRect(0, 0, outW, outH)
+        const coverScale = Math.max(outW / natW.value, outH / natH.value) * 1.12
+        const bgW = natW.value * coverScale
+        const bgH = natH.value * coverScale
+        ctx.save()
+        ctx.filter = 'blur(22px) brightness(0.78)'
+        ctx.drawImage(bitmap, (outW - bgW) / 2, (outH - bgH) / 2, bgW, bgH)
+        ctx.restore()
+      } else {
+        ctx.fillStyle = '#ffffff'
+        ctx.fillRect(0, 0, outW, outH)
+      }
     }
-    ctx.drawImage(bitmap, srcX, srcY, srcW, srcH, 0, 0, outW, outH)
+    const dstW = m.drawW * k
+    const dstH = m.drawH * k
+    const dstX = (m.stageW / 2 - m.drawW / 2 + offsetX.value) * k
+    const dstY = (m.stageH / 2 - m.drawH / 2 + offsetY.value) * k
+    ctx.drawImage(bitmap, 0, 0, natW.value, natH.value, dstX, dstY, dstW, dstH)
     bitmap.close?.()
 
     const outType = 'image/webp'
@@ -204,6 +230,14 @@ async function applyCrop() {
             @wheel="onWheel"
           >
             <img
+              v-if="imgUrl && !preserveAlpha && zoom < 0.999"
+              :src="imgUrl"
+              alt=""
+              class="ic-bg-blur"
+              aria-hidden="true"
+              draggable="false"
+            />
+            <img
               v-if="imgUrl"
               :src="imgUrl"
               alt=""
@@ -218,9 +252,12 @@ async function applyCrop() {
           <div class="ic-controls">
             <label class="ic-zoom">
               <span>ซูม {{ Math.round(zoom * 100) }}%</span>
-              <input v-model.number="zoom" type="range" min="1" max="3" step="0.05" />
+              <input v-model.number="zoom" type="range" :min="minZoom" max="3" step="0.02" />
             </label>
-            <button type="button" class="ic-reset" @click="resetPosition">รีเซ็ตตำแหน่ง</button>
+            <div class="ic-fit-btns">
+              <button v-if="minZoom < 0.99" type="button" class="ic-reset" :class="{ 'is-active': Math.abs(zoom - minZoom) < 0.02 }" @click="fitWholeImage">พอดีทั้งภาพ</button>
+              <button type="button" class="ic-reset" :class="{ 'is-active': Math.abs(zoom - 1) < 0.02 && !offsetX && !offsetY }" @click="resetPosition">เต็มกรอบ</button>
+            </div>
           </div>
 
           <div class="ic-actions">
@@ -360,6 +397,11 @@ async function applyCrop() {
   accent-color: #c22133;
 }
 
+.ic-fit-btns {
+  display: flex;
+  gap: 6px;
+}
+
 .ic-reset {
   border: 1px solid #e4dad8;
   border-radius: 5px;
@@ -370,6 +412,22 @@ async function applyCrop() {
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
+}
+
+.ic-reset.is-active {
+  border-color: #c22133;
+  background: #fbecef;
+  color: #c22133;
+}
+
+.ic-bg-blur {
+  position: absolute;
+  inset: -8%;
+  width: 116%;
+  height: 116%;
+  object-fit: cover;
+  filter: blur(16px) brightness(0.78);
+  pointer-events: none;
 }
 
 .ic-reset:hover { background: #faf5f4; color: #271b1d; }
