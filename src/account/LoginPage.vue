@@ -95,7 +95,7 @@ function startGoogleSignIn() {
   <main v-else class="account-page">
     <aside class="account-visual">
       <a class="account-visual-brand" :href="baseUrl">
-        <img v-if="brand.logoUrl" :src="brand.logoUrl" alt="" class="account-mark" style="object-fit: cover;" />
+        <img v-if="brand.logoUrl" :src="brand.logoUrl" alt="" class="account-mark" style="background: #fff; object-fit: contain; padding: 2px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.25);" />
         <span v-else class="account-mark" aria-hidden="true">〽</span>
         <span><strong>{{ brand.name }}</strong><small>{{ brand.subtitle }}</small></span>
       </a>

@@ -351,7 +351,7 @@ onMounted(async () => {
     <header class="reg-topbar">
       <div class="reg-wrap reg-topbar-inner">
         <a :href="baseUrl" class="reg-brand">
-          <img v-if="brand.logoUrl" :src="brand.logoUrl" alt="" class="reg-brand-mark" style="object-fit: cover;" />
+          <img v-if="brand.logoUrl" :src="brand.logoUrl" alt="" class="reg-brand-mark" style="background: #fff; object-fit: contain; padding: 2px; border: 1px solid rgba(255,255,255,0.25);" />
           <span v-else class="reg-brand-mark" aria-hidden="true">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
               <path d="M5 17 11 7M10 17 16 7M15 17 19 10" />

@@ -270,8 +270,9 @@ onMounted(() => {
   height: 36px;
   border-radius: 6px;
   background: #c22133;
-  object-fit: cover;
+  object-fit: contain;
 }
+.ev-brand-img { background: #ffffff; padding: 2px; border: 1px solid rgba(255, 255, 255, 0.25); }
 
 .ev-brand strong { display: block; font-size: 15px; font-weight: 800; }
 .ev-brand small { display: block; font-size: 9px; letter-spacing: 0.1em; color: #dfc0c7; }

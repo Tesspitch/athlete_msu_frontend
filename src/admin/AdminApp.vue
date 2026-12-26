@@ -460,7 +460,7 @@ function requireSignIn() {
     <aside id="admin-sidebar" class="admin-sidebar" :class="{ 'is-collapsed': !sidebarOpen }">
       <div class="admin-sidebar-top">
         <a :href="homeUrl" class="admin-brand" :title="sidebarOpen ? undefined : brand.name">
-          <img v-if="brand.logoUrl" :src="brand.logoUrl" alt="" class="admin-brand-mark" style="width: 40px; object-fit: cover;" />
+          <img v-if="brand.logoUrl" :src="brand.logoUrl" alt="" class="admin-brand-mark" style="width: 40px; background: #fff; object-fit: contain; padding: 2px; border: 1px solid rgba(255,255,255,0.25);" />
           <span v-else class="admin-brand-mark" aria-hidden="true">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
               <path d="M5 17 11 7M10 17 16 7M15 17 19 10" />
