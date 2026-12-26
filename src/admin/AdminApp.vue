@@ -12,6 +12,10 @@ import ResultModal from '../components/ResultModal.vue'
 import ThaiDatePicker from '../components/ThaiDatePicker.vue'
 import { newEvent, validateEvent } from './eventDrafts.js'
 import { apiCredentials, apiUrl } from '../config/api.js'
+import { optimizeImageFile } from '../utils/imageOptimize.js'
+import { useBrand } from '../composables/useBrand.js'
+
+const { brand } = useBrand()
 import { loadDatabaseAdmin, saveDatabaseEvent } from './adminApi.js'
 import { currentMember, loginLink, logout } from '../account/authClient.js'
 
@@ -283,7 +287,8 @@ async function uploadCoverImage(event) {
 
   uploadingCover.value = true
   try {
-    const response = await fetch(apiUrl('/api/admin/preview-media'), { method: 'POST', credentials: apiCredentials, body: file })
+    const optimized = await optimizeImageFile(file, { maxWidth: 1600, maxHeight: 1600, quality: 0.82 })
+    const response = await fetch(apiUrl('/api/admin/preview-media'), { method: 'POST', credentials: apiCredentials, body: optimized })
     if (!response.ok) throw new Error('Upload failed')
     const media = await response.json()
     if (!media.key || !media.url?.startsWith('/api/admin/preview-media/')) {
@@ -444,13 +449,14 @@ function requireSignIn() {
   <div v-if="member?.isAdmin" class="admin-shell" :class="{ 'sidebar-closed': !sidebarOpen }">
     <aside id="admin-sidebar" class="admin-sidebar" :class="{ 'is-collapsed': !sidebarOpen }">
       <div class="admin-sidebar-top">
-        <a :href="homeUrl" class="admin-brand" :title="sidebarOpen ? undefined : 'ชมรมกรีฑา มมส.'">
-          <span class="admin-brand-mark" aria-hidden="true">
+        <a :href="homeUrl" class="admin-brand" :title="sidebarOpen ? undefined : brand.name">
+          <img v-if="brand.logoUrl" :src="brand.logoUrl" alt="" class="admin-brand-mark" style="width: 40px; object-fit: cover;" />
+          <span v-else class="admin-brand-mark" aria-hidden="true">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
               <path d="M5 17 11 7M10 17 16 7M15 17 19 10" />
             </svg>
           </span>
-          <span class="admin-brand-copy"><strong>ชมรมกรีฑา มมส.</strong><small>MAHASARAKHAM UNIVERSITY</small></span>
+          <span class="admin-brand-copy"><strong>{{ brand.name }}</strong><small>{{ brand.subtitle }}</small></span>
         </a>
         <span class="admin-workspace-badge">ADMIN WORKSPACE</span>
       </div>

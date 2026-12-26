@@ -49,6 +49,7 @@ button { font: inherit; cursor: pointer; }
 .header-admin-link:hover { color: #ffffff; }
 .header-member { display: inline-flex; align-items: center; max-width: 190px; }
 .header-member-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mobile-nav-auth { display: none; }
 .menu-toggle { display: none; }
 
 .hero {
@@ -189,6 +190,35 @@ button { font: inherit; cursor: pointer; }
 
 @media (max-width: 1000px) {
   .header-action, .header-account { display: none; }
+  .mobile-nav-auth {
+    display: grid;
+    gap: 8px;
+    margin-top: 10px;
+    padding-top: 12px;
+    border-top: 1px solid #ffffff24;
+  }
+  .mobile-nav-admin {
+    color: #ffc4cf;
+    font-size: 14px;
+    font-weight: 700;
+    padding-block: 6px;
+  }
+  .mobile-nav-cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 40px;
+    padding: 8px 14px;
+    border: 1px solid #ffffff68;
+    border-radius: 6px;
+    background: var(--wine);
+    border-color: var(--wine);
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 700;
+    text-align: center;
+  }
 }
 @media (max-width: 740px) {
   .header-inner { min-height: 64px; }

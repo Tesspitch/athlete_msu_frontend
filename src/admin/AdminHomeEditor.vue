@@ -2,8 +2,12 @@
 import { onMounted, ref } from 'vue'
 import { api } from '../account/authClient.js'
 import { apiCredentials, apiUrl } from '../config/api.js'
+import { optimizeImageFile } from '../utils/imageOptimize.js'
+import { useBrand } from '../composables/useBrand.js'
 import ConfirmModal from '../components/ConfirmModal.vue'
 import ResultModal from '../components/ResultModal.vue'
+
+const { brand: globalBrand } = useBrand()
 
 const emit = defineEmits(['session-expired'])
 
@@ -48,10 +52,17 @@ async function uploadImageToR2(event, imageObj, key) {
 
   uploadingKey.value = key
   try {
+    const isLogo = key === 'brand-logo'
+    const optimized = await optimizeImageFile(file, {
+      maxWidth: isLogo ? 512 : 1600,
+      maxHeight: isLogo ? 512 : 1600,
+      quality: isLogo ? 0.88 : 0.82,
+      preserveAlpha: isLogo || file.type === 'image/png',
+    })
     const response = await fetch(apiUrl('/api/admin/preview-media'), {
       method: 'POST',
       credentials: apiCredentials,
-      body: file,
+      body: optimized,
     })
     if (response.status === 401) {
       emit('session-expired')
@@ -126,6 +137,14 @@ async function publishToR2() {
     })
     ensureBrand(result.content)
     content.value = result.content
+    if (result.content.brand) {
+      const logo = result.content.brand.logoUrl || ''
+      globalBrand.value = {
+        name: result.content.brand.name || 'ชมรมกรีฑา มมส.',
+        subtitle: result.content.brand.subtitle || 'MSU ATHLETICS CLUB',
+        logoUrl: logo.startsWith('/api/') ? apiUrl(logo) : logo,
+      }
+    }
     source.value = 'r2'
     editingId.value = null
     showResult('success', 'บันทึกสำเร็จ', 'บันทึกข้อมูลหน้าแรกเรียบร้อยแล้ว')

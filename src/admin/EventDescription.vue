@@ -4,6 +4,7 @@ import { EditorContent, useEditor } from '@tiptap/vue-3'
 import StarterKit from '@tiptap/starter-kit'
 import Image from '@tiptap/extension-image'
 import { apiCredentials, apiUrl } from '../config/api.js'
+import { optimizeImageFile } from '../utils/imageOptimize.js'
 
 const description = defineModel({ type: Object, required: true })
 const props = defineProps({ readOnly: Boolean })
@@ -37,7 +38,8 @@ async function uploadImage(event) {
 
   uploading.value = true
   try {
-    const response = await fetch(apiUrl(mediaPath), { method: 'POST', credentials: apiCredentials, body: file })
+    const optimized = await optimizeImageFile(file, { maxWidth: 1600, maxHeight: 1600, quality: 0.82 })
+    const response = await fetch(apiUrl(mediaPath), { method: 'POST', credentials: apiCredentials, body: optimized })
     if (!response.ok) throw new Error('Upload failed')
     const media = await response.json()
     if (!media.key || !media.url?.startsWith(mediaPath + '/')) throw new Error('Invalid media response')

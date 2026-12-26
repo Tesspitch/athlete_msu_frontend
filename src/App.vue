@@ -97,6 +97,13 @@ onMounted(() => {
             :href="section.id === 'events' ? baseUrl + 'events/' : '#' + section.id"
             @click="menuOpen = false"
           >{{ navLabels[section.id] }}</a>
+          <div class="mobile-nav-auth">
+            <template v-if="member">
+              <a v-if="member.isAdmin" class="mobile-nav-admin" :href="baseUrl + 'admin/'" @click="menuOpen = false">หน้าผู้ดูแลระบบ</a>
+              <a class="mobile-nav-cta" :href="baseUrl + 'account/'" @click="menuOpen = false">{{ member.name }}</a>
+            </template>
+            <a v-else class="mobile-nav-cta" :href="loginLink(baseUrl)" @click="menuOpen = false">เข้าสู่ระบบ <span aria-hidden="true">↗</span></a>
+          </div>
         </nav>
         <div v-if="member" class="header-account">
           <a v-if="member.isAdmin" class="header-admin-link" :href="baseUrl + 'admin/'">ผู้ดูแล</a>

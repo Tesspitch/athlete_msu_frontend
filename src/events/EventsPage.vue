@@ -1,6 +1,9 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { api, baseUrl, currentMember, loginLink } from '../account/authClient.js'
+import { useBrand } from '../composables/useBrand.js'
+
+const { brand } = useBrand()
 
 const events = ref([])
 const member = ref(null)
@@ -103,12 +106,13 @@ onMounted(() => {
     <header class="ev-topbar">
       <div class="ev-wrap ev-topbar-inner">
         <a :href="baseUrl" class="ev-brand">
-          <span class="ev-brand-mark" aria-hidden="true">
+          <img v-if="brand.logoUrl" :src="brand.logoUrl" alt="" class="ev-brand-mark ev-brand-img" />
+          <span v-else class="ev-brand-mark" aria-hidden="true">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
               <path d="M5 17 11 7M10 17 16 7M15 17 19 10" />
             </svg>
           </span>
-          <span><strong>ชมรมกรีฑา มมส.</strong><small>MAHASARAKHAM UNIVERSITY</small></span>
+          <span><strong>{{ brand.name }}</strong><small>{{ brand.subtitle }}</small></span>
         </a>
         <nav class="ev-nav" aria-label="เมนูหลัก">
           <a :href="baseUrl">หน้าแรก</a>
@@ -265,6 +269,7 @@ onMounted(() => {
   height: 36px;
   border-radius: 6px;
   background: #c22133;
+  object-fit: cover;
 }
 
 .ev-brand strong { display: block; font-size: 15px; font-weight: 800; }

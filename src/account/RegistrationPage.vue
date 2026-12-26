@@ -2,6 +2,10 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { api, baseUrl, currentMember, loginLink } from './authClient.js'
 import { apiCredentials, apiUrl } from '../config/api.js'
+import { useBrand } from '../composables/useBrand.js'
+
+const { brand } = useBrand()
+import { optimizeImageFile } from '../utils/imageOptimize.js'
 import { calculateAge, matchAgeGroup } from './ageGroup.js'
 import DataPackForm from './DataPackForm.vue'
 import ResultModal from '../components/ResultModal.vue'
@@ -204,16 +208,23 @@ function startRegistration() {
   goStep(2)
 }
 
-function onSlipChange(event) {
+async function onSlipChange(event) {
   const [file] = event.target.files || []
   event.target.value = ''
   slipError.value = ''
   if (!file) return
-  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
-    slipError.value = 'รองรับไฟล์ JPG, PNG หรือ WebP ขนาดไม่เกิน 5 MB'
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 8 * 1024 * 1024) {
+    slipError.value = 'รองรับไฟล์ JPG, PNG หรือ WebP ขนาดไม่เกิน 8 MB'
     return
   }
-  slipFile.value = file
+  slipFile.value = await optimizeImageFile(file, {
+    maxWidth: 1400,
+    maxHeight: 1400,
+    quality: 0.85,
+    preserveAlpha: false,
+    preferType: 'image/jpeg',
+    skipIfUnderBytes: 250 * 1024,
+  })
 }
 
 function onDataPackSaved(result) {
@@ -340,12 +351,13 @@ onMounted(async () => {
     <header class="reg-topbar">
       <div class="reg-wrap reg-topbar-inner">
         <a :href="baseUrl" class="reg-brand">
-          <span class="reg-brand-mark" aria-hidden="true">
+          <img v-if="brand.logoUrl" :src="brand.logoUrl" alt="" class="reg-brand-mark" style="object-fit: cover;" />
+          <span v-else class="reg-brand-mark" aria-hidden="true">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
               <path d="M5 17 11 7M10 17 16 7M15 17 19 10" />
             </svg>
           </span>
-          <span><strong>ชมรมกรีฑา มมส.</strong><small>MAHASARAKHAM UNIVERSITY</small></span>
+          <span><strong>{{ brand.name }}</strong><small>{{ brand.subtitle }}</small></span>
         </a>
         <div class="reg-topbar-nav">
           <a :href="baseUrl + 'events/'">กิจกรรม</a>

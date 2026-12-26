@@ -2,6 +2,9 @@
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import { api, baseUrl, currentMember, logout, safeReturn } from './authClient.js'
 import { apiUrl } from '../config/api.js'
+import { useBrand } from '../composables/useBrand.js'
+
+const { brand } = useBrand()
 import ConfirmModal from '../components/ConfirmModal.vue'
 import MemberProfile from './MemberProfile.vue'
 
@@ -91,9 +94,11 @@ function startGoogleSignIn() {
   <MemberProfile v-if="member && !adminDestination" :member="member" @sign-out="logoutConfirmOpen = true" @updated="member = $event" />
   <main v-else class="account-page">
     <aside class="account-visual">
-      <a class="account-visual-brand" :href="baseUrl"><span class="account-mark"
-          aria-hidden="true">〽</span><span><strong>ชมรมกรีฑา มมส.</strong><small>MAHASARAKHAM
-            UNIVERSITY</small></span></a>
+      <a class="account-visual-brand" :href="baseUrl">
+        <img v-if="brand.logoUrl" :src="brand.logoUrl" alt="" class="account-mark" style="object-fit: cover;" />
+        <span v-else class="account-mark" aria-hidden="true">〽</span>
+        <span><strong>{{ brand.name }}</strong><small>{{ brand.subtitle }}</small></span>
+      </a>
       <div class="account-visual-copy">
         <p class="account-kicker">TRACK &amp; FIELD / MAHASARAKHAM UNIVERSITY</p>
         <h2>MSU ATHLETICS</h2>
