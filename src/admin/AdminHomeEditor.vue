@@ -6,6 +6,7 @@ import { optimizeImageFile } from '../utils/imageOptimize.js'
 import { useBrand } from '../composables/useBrand.js'
 import ConfirmModal from '../components/ConfirmModal.vue'
 import ResultModal from '../components/ResultModal.vue'
+import ImageCropModal from '../components/ImageCropModal.vue'
 
 const { brand: globalBrand } = useBrand()
 
@@ -38,31 +39,56 @@ function ensureBrand(doc) {
   }
 }
 
-async function uploadImageToR2(event, imageObj, key) {
+const cropState = ref({
+  open: false,
+  file: null,
+  imageObj: null,
+  key: '',
+  aspect: 16 / 9,
+  aspectLabel: '16:9',
+  outputWidth: 1600,
+  preserveAlpha: false,
+  title: 'ครอบตัดรูปภาพ',
+})
+
+function openCropper(event, imageObj, key, config = {}) {
   const input = event.target
   const [file] = input.files || []
   input.value = ''
   if (!file || uploadingKey.value) return
-
   uploadError.value = ''
-  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 4 * 1024 * 1024) {
-    uploadError.value = 'เลือกรูป JPEG, PNG หรือ WebP ขนาดไม่เกิน 4 MB'
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 8 * 1024 * 1024) {
+    uploadError.value = 'เลือกรูป JPEG, PNG หรือ WebP ขนาดไม่เกิน 8 MB'
+    showResult('error', 'ไฟล์ไม่รองรับ', uploadError.value)
     return
   }
+  cropState.value = {
+    open: true,
+    file,
+    imageObj,
+    key,
+    aspect: config.aspect ?? 16 / 9,
+    aspectLabel: config.aspectLabel ?? '16:9',
+    outputWidth: config.outputWidth ?? 1600,
+    preserveAlpha: Boolean(config.preserveAlpha),
+    title: config.title ?? 'ครอบตัดรูปภาพ',
+  }
+}
 
+async function onCropConfirmed(croppedFile) {
+  const target = cropState.value
+  cropState.value = { ...cropState.value, open: false, file: null }
+  if (!target.imageObj) return
+  await performUploadToR2(croppedFile, target.imageObj, target.key)
+}
+
+async function performUploadToR2(file, imageObj, key) {
   uploadingKey.value = key
   try {
-    const isLogo = key === 'brand-logo'
-    const optimized = await optimizeImageFile(file, {
-      maxWidth: isLogo ? 512 : 1600,
-      maxHeight: isLogo ? 512 : 1600,
-      quality: isLogo ? 0.88 : 0.82,
-      preserveAlpha: isLogo || file.type === 'image/png',
-    })
     const response = await fetch(apiUrl('/api/admin/preview-media'), {
       method: 'POST',
       credentials: apiCredentials,
-      body: optimized,
+      body: file,
     })
     if (response.status === 401) {
       emit('session-expired')
@@ -212,12 +238,14 @@ function addItem(section) {
   }
 }
 
-async function uploadBrandLogo(event) {
-  const proxy = { url: content.value.brand.logoUrl }
-  await uploadImageToR2(event, proxy, 'brand-logo')
-  if (proxy.url !== content.value.brand.logoUrl) {
-    content.value.brand.logoUrl = proxy.url
-  }
+function uploadBrandLogo(event) {
+  openCropper(event, content.value.brand, 'brand-logo', {
+    aspect: 1,
+    aspectLabel: '1:1 (โลโก้)',
+    outputWidth: 512,
+    preserveAlpha: true,
+    title: 'ครอบตัดโลโก้ชมรม',
+  })
 }
 
 function sectionSummary(section) {
@@ -345,7 +373,7 @@ onMounted(async () => {
                     <img v-if="slide.image?.url" :src="apiUrl(slide.image.url)" alt="" class="cms-upload-thumb" />
                     <label class="secondary-button cms-upload-btn" :class="{ 'is-busy': uploadingKey === `banner-${slide.id}` }">
                       <span>{{ uploadingKey === `banner-${slide.id}` ? 'กำลังอัปโหลด…' : 'อัปโหลดรูปใหม่' }}</span>
-                      <input class="admin-visually-hidden" type="file" accept="image/jpeg,image/png,image/webp" :disabled="Boolean(uploadingKey)" @change="uploadImageToR2($event, slide.image, `banner-${slide.id}`)" />
+                      <input class="admin-visually-hidden" type="file" accept="image/jpeg,image/png,image/webp" :disabled="Boolean(uploadingKey)" @change="openCropper($event, slide.image, `banner-${slide.id}`, { aspect: 16 / 9, aspectLabel: '16:9 (Banner)', outputWidth: 1600, title: 'ครอบตัดรูป Banner' })" />
                     </label>
                   </div>
                 </div>
@@ -368,7 +396,7 @@ onMounted(async () => {
                   <img v-if="section.image?.url" :src="apiUrl(section.image.url)" alt="" class="cms-upload-thumb" />
                   <label class="secondary-button cms-upload-btn" :class="{ 'is-busy': uploadingKey === `section-${section.id}` }">
                     <span>{{ uploadingKey === `section-${section.id}` ? 'กำลังอัปโหลด…' : 'อัปโหลดรูปใหม่' }}</span>
-                    <input class="admin-visually-hidden" type="file" accept="image/jpeg,image/png,image/webp" :disabled="Boolean(uploadingKey)" @change="uploadImageToR2($event, section.image, `section-${section.id}`)" />
+                    <input class="admin-visually-hidden" type="file" accept="image/jpeg,image/png,image/webp" :disabled="Boolean(uploadingKey)" @change="openCropper($event, section.image, `section-${section.id}`, { aspect: 1.85, aspectLabel: '1.85:1 (ประวัติชมรม)', outputWidth: 1400, title: 'ครอบตัดรูปประกอบ' })" />
                   </label>
                 </div>
               </div>
@@ -412,7 +440,7 @@ onMounted(async () => {
                       <img v-if="item.image?.url" :src="apiUrl(item.image.url)" alt="" class="cms-upload-thumb" />
                       <label class="secondary-button cms-upload-btn" :class="{ 'is-busy': uploadingKey === `item-${item.id}` }">
                         <span>{{ uploadingKey === `item-${item.id}` ? 'กำลังอัปโหลด…' : 'อัปโหลดรูปใหม่' }}</span>
-                        <input class="admin-visually-hidden" type="file" accept="image/jpeg,image/png,image/webp" :disabled="Boolean(uploadingKey)" @change="uploadImageToR2($event, item.image, `item-${item.id}`)" />
+                        <input class="admin-visually-hidden" type="file" accept="image/jpeg,image/png,image/webp" :disabled="Boolean(uploadingKey)" @change="openCropper($event, item.image, `item-${item.id}`, section.type === 'members' ? { aspect: 4 / 5, aspectLabel: '4:5 (แนวตั้งสมาชิก)', outputWidth: 1000, title: 'ครอบตัดรูปสมาชิก' } : { aspect: 1.7, aspectLabel: '1.7:1 (การ์ด)', outputWidth: 1200, title: 'ครอบตัดรูปภาพ' })" />
                       </label>
                     </div>
                   </div>
@@ -493,6 +521,17 @@ onMounted(async () => {
       :title="resultModal.title"
       :message="resultModal.message"
       @close="resultModal.open = false"
+    />
+    <ImageCropModal
+      :open="cropState.open"
+      :file="cropState.file"
+      :aspect="cropState.aspect"
+      :aspect-label="cropState.aspectLabel"
+      :output-width="cropState.outputWidth"
+      :preserve-alpha="cropState.preserveAlpha"
+      :title="cropState.title"
+      @confirm="onCropConfirmed"
+      @cancel="cropState.open = false"
     />
   </section>
 </template>

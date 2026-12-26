@@ -9,6 +9,7 @@ import AdminHomeEditor from './AdminHomeEditor.vue'
 import AdminPromptPay from './AdminPromptPay.vue'
 import ConfirmModal from '../components/ConfirmModal.vue'
 import ResultModal from '../components/ResultModal.vue'
+import ImageCropModal from '../components/ImageCropModal.vue'
 import ThaiDatePicker from '../components/ThaiDatePicker.vue'
 import { newEvent, validateEvent } from './eventDrafts.js'
 import { apiCredentials, apiUrl } from '../config/api.js'
@@ -55,6 +56,7 @@ const signInUrl = loginLink(homeUrl + 'admin/')
 let savedDraft = ''
 const confirmDialog = ref({ open: false, title: '', message: '', confirmText: 'ยืนยัน', tone: 'danger', onConfirm: null })
 const resultModal = ref({ open: false, tone: 'success', title: '', message: '' })
+const coverCrop = ref({ open: false, file: null })
 
 function showResult(tone, title, message = '') {
   resultModal.value = { open: true, tone, title, message }
@@ -282,22 +284,25 @@ const setupChecklist = computed(() => {
   ]
 })
 
-async function uploadCoverImage(event) {
+function uploadCoverImage(event) {
   const input = event.target
   const [file] = input.files || []
   input.value = ''
   if (!file || uploadingCover.value || !editor.value) return
-
   coverError.value = ''
-  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 4 * 1024 * 1024) {
-    coverError.value = 'เลือกรูป JPEG, PNG หรือ WebP ขนาดไม่เกิน 4 MB'
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 8 * 1024 * 1024) {
+    coverError.value = 'เลือกรูป JPEG, PNG หรือ WebP ขนาดไม่เกิน 8 MB'
     return
   }
+  coverCrop.value = { open: true, file }
+}
 
+async function onCoverCropped(croppedFile) {
+  coverCrop.value = { open: false, file: null }
+  if (uploadingCover.value || !editor.value) return
   uploadingCover.value = true
   try {
-    const optimized = await optimizeImageFile(file, { maxWidth: 1600, maxHeight: 1600, quality: 0.82 })
-    const response = await fetch(apiUrl('/api/admin/preview-media'), { method: 'POST', credentials: apiCredentials, body: optimized })
+    const response = await fetch(apiUrl('/api/admin/preview-media'), { method: 'POST', credentials: apiCredentials, body: croppedFile })
     if (!response.ok) throw new Error('Upload failed')
     const media = await response.json()
     if (!media.key || !media.url?.startsWith('/api/admin/preview-media/')) {
@@ -972,5 +977,15 @@ function requireSignIn() {
     :title="resultModal.title"
     :message="resultModal.message"
     @close="resultModal.open = false"
+  />
+  <ImageCropModal
+    :open="coverCrop.open"
+    :file="coverCrop.file"
+    :aspect="16 / 9"
+    aspect-label="16:9 (รูปปกกิจกรรม)"
+    :output-width="1600"
+    title="ครอบตัดรูปปกกิจกรรม"
+    @confirm="onCoverCropped"
+    @cancel="coverCrop.open = false"
   />
 </template>
