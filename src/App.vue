@@ -6,6 +6,7 @@ import CookieBanner from './components/CookieBanner.vue'
 import AppIcon from './components/AppIcon.vue'
 import { baseUrl, currentMember, loginLink } from './account/authClient.js'
 import { apiUrl } from './config/api.js'
+import { applyFavicon } from './composables/useBrand.js'
 
 const sections = ref([])
 const brand = ref({
@@ -47,6 +48,7 @@ async function loadHome() {
         subtitle: content.brand.subtitle || brand.value.subtitle,
         logoUrl: content.brand.logoUrl ? apiUrl(content.brand.logoUrl) : '',
       }
+      if (brand.value.logoUrl) applyFavicon(brand.value.logoUrl)
     }
     status.value = 'ready'
     if (window.location.hash) {
