@@ -126,7 +126,7 @@ onBeforeUnmount(() => request?.abort())
         <a :href="baseUrl + 'events/'" class="home-events-all">ดูกิจกรรมทั้งหมด <AppIcon name="arrow-right" :size="15" /></a>
       </div>
 
-      <article v-if="featuredItem" class="he-featured">
+      <article v-if="featuredItem" class="he-featured" :class="{ 'is-clickable': status === 'live' }">
         <div class="he-featured-media">
           <img :src="coverSrc(featuredItem)" :alt="featuredItem.title" @error="onCoverError" />
         </div>
@@ -157,7 +157,7 @@ onBeforeUnmount(() => request?.abort())
       </article>
 
       <div v-if="otherItems.length" class="he-grid">
-        <article v-for="item in otherItems" :key="item.id" class="he-card">
+        <article v-for="item in otherItems" :key="item.id" class="he-card" :class="{ 'is-clickable': status === 'live' }">
           <div class="he-card-media">
             <img :src="coverSrc(item)" :alt="item.title" loading="lazy" @error="onCoverError" />
           </div>
@@ -227,6 +227,18 @@ onBeforeUnmount(() => request?.abort())
   border-radius: 6px;
   overflow: hidden;
   box-shadow: 0 14px 34px rgba(0, 0, 0, 0.24);
+  transition: transform 200ms ease, box-shadow 200ms ease;
+}
+
+.he-featured.is-clickable,
+.he-card.is-clickable {
+  position: relative;
+  cursor: pointer;
+}
+
+.he-featured.is-clickable:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 18px 38px rgba(0, 0, 0, 0.32);
 }
 
 .he-featured-media {
@@ -317,7 +329,8 @@ onBeforeUnmount(() => request?.abort())
   color: #ffffff;
 }
 
-.he-cta-primary:hover {
+.he-cta-primary:hover,
+.he-featured.is-clickable:hover .he-cta-primary {
   background: #a4192a;
 }
 
@@ -327,9 +340,18 @@ onBeforeUnmount(() => request?.abort())
   color: #c22133;
 }
 
-.he-cta-outline:hover {
+.he-cta-outline:hover,
+.he-card.is-clickable:hover .he-cta-outline {
   background: #fbecef;
   border-color: #c22133;
+}
+
+.he-featured.is-clickable .he-cta-primary::after,
+.he-card.is-clickable .he-cta-outline::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
 }
 
 .he-grid {

@@ -1,6 +1,7 @@
 <script setup>
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { loadDatabaseEvent, reviewSlip, slipImageUrl } from './adminApi.js'
+import { apiCredentials } from '../config/api.js'
 import ConfirmModal from '../components/ConfirmModal.vue'
 import AppIcon from '../components/AppIcon.vue'
 import * as XLSX from 'xlsx'
@@ -18,6 +19,8 @@ const payment = ref('')
 const selectedId = ref(null)
 const heading = ref(null)
 const imageState = ref('loading')
+const imageErrorText = ref('')
+const slipBlobUrl = ref('')
 const saving = ref(false)
 const error = ref('')
 const notice = ref('')
@@ -28,7 +31,62 @@ const slipLabels = { PENDING: 'รอตรวจสลิป', APPROVED: 'อ�
 const reviewed = computed(() => props.registrations.find(({ id }) => id === selectedId.value))
 const canReview = computed(() => reviewed.value?.slipStatus === 'PENDING' && reviewed.value.paymentStatus === 'UNDER_REVIEW' && reviewed.value.registrationStatus === 'PENDING_PAYMENT' && Number(reviewed.value.amount) > 0)
 const slipDateFormat = new Intl.DateTimeFormat('th-TH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Bangkok' })
-watch(() => reviewed.value?.slipId, () => { imageState.value = 'loading' })
+
+let slipFetchToken = 0
+function revokeSlipBlob() {
+  if (slipBlobUrl.value) {
+    URL.revokeObjectURL(slipBlobUrl.value)
+    slipBlobUrl.value = ''
+  }
+}
+
+async function fetchReviewedSlipImage(row) {
+  const token = ++slipFetchToken
+  revokeSlipBlob()
+  imageErrorText.value = ''
+  if (!row?.slipId) {
+    imageState.value = 'empty'
+    return
+  }
+  imageState.value = 'loading'
+  try {
+    const res = await fetch(slipImageUrl(props.eventId, row), {
+      credentials: apiCredentials,
+      cache: 'no-store',
+    })
+    if (token !== slipFetchToken) return
+    if (res.status === 401) {
+      emit('session-expired')
+      return
+    }
+    if (!res.ok) {
+      const payload = await res.json().catch(() => null)
+      if (res.status === 404) {
+        imageErrorText.value = 'ไม่พบไฟล์สลิปนี้บนพื้นที่จัดเก็บ R2 (หากเป็นรายการทดสอบเก่าที่อัปโหลดบนเครื่อง Local ก่อนย้ายขึ้นเว็บจริง สามารถกด “ไม่อนุมัติ” เพื่อให้แนบสลิปใหม่ได้)'
+      } else {
+        imageErrorText.value = payload?.message || 'เปิดไฟล์สลิปไม่ได้ กรุณาตรวจไฟล์และการเชื่อมต่อพื้นที่จัดเก็บ'
+      }
+      imageState.value = 'error'
+      return
+    }
+    const blob = await res.blob()
+    if (token !== slipFetchToken) return
+    slipBlobUrl.value = URL.createObjectURL(blob)
+    imageState.value = 'ready'
+  } catch {
+    if (token !== slipFetchToken) return
+    imageErrorText.value = 'เชื่อมต่อเพื่อโหลดรูปสลิปไม่สำเร็จ กรุณาลองใหม่อีกครั้ง'
+    imageState.value = 'error'
+  }
+}
+
+watch(
+  () => (reviewed.value ? `${reviewed.value.id}:${reviewed.value.slipId ?? ''}` : ''),
+  () => fetchReviewedSlipImage(reviewed.value),
+  { immediate: true },
+)
+
+onBeforeUnmount(revokeSlipBlob)
 const shown = computed(() => {
   const term = query.value.trim().toLocaleLowerCase()
   return props.registrations.filter((row) =>
@@ -142,8 +200,8 @@ async function performDecision() {
       <div class="slip-preview">
         <template v-if="reviewed.slipId">
           <p v-if="imageState === 'loading'" class="muted" role="status">กำลังโหลดรูปสลิป…</p>
-          <p v-if="imageState === 'error'" role="alert">เปิดไฟล์สลิปไม่ได้ กรุณาตรวจไฟล์และการเชื่อมต่อพื้นที่จัดเก็บ</p>
-          <img v-if="imageState !== 'error'" v-show="imageState === 'ready'" :key="reviewed.slipId" :src="slipImageUrl(eventId, reviewed)" alt="หลักฐานการชำระเงิน" @load="imageState = 'ready'" @error="imageState = 'error'">
+          <p v-else-if="imageState === 'error'" role="alert">{{ imageErrorText || 'เปิดไฟล์สลิปไม่ได้ กรุณาตรวจไฟล์และการเชื่อมต่อพื้นที่จัดเก็บ' }}</p>
+          <img v-else-if="imageState === 'ready' && slipBlobUrl" :key="reviewed.slipId" :src="slipBlobUrl" alt="หลักฐานการชำระเงิน">
         </template>
         <p v-else class="muted">ยังไม่มีสลิปสำหรับใบสมัครนี้</p>
       </div>
@@ -155,7 +213,7 @@ async function performDecision() {
           <div><dt>การชำระเงิน</dt><dd>{{ paymentLabels[reviewed.paymentStatus] || reviewed.paymentStatus }}</dd></div>
           <div v-if="reviewed.slipUploadedAt" class="span-all"><dt>เวลาที่ส่งสลิป (เวลาไทย)</dt><dd>{{ slipDateFormat.format(new Date(reviewed.slipUploadedAt)) }}</dd></div>
         </dl>
-        <a v-if="imageState === 'ready' && reviewed.slipId" class="back-link" :href="slipImageUrl(eventId, reviewed)" target="_blank" rel="noopener noreferrer">เปิดรูปขนาดเต็ม <AppIcon name="arrow-up-right" :size="14" /></a>
+        <a v-if="imageState === 'ready' && slipBlobUrl" class="back-link" :href="slipBlobUrl" target="_blank" rel="noopener noreferrer">เปิดรูปขนาดเต็ม <AppIcon name="arrow-up-right" :size="14" /></a>
         <div v-if="canReview" class="slip-review-actions">
           <p class="muted">ตรวจยอดและบัญชีผู้รับกับรายการโอนก่อนอนุมัติ</p>
           <div class="publication-actions">

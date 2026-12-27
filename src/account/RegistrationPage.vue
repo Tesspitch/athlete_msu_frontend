@@ -6,6 +6,7 @@ import { useBrand } from '../composables/useBrand.js'
 
 const { brand } = useBrand()
 import { optimizeImageFile } from '../utils/imageOptimize.js'
+import { savePromptPayQrImage } from '../utils/savePromptPayQr.js'
 import { calculateAge, matchAgeGroup } from './ageGroup.js'
 import DataPackForm from './DataPackForm.vue'
 import ResultModal from '../components/ResultModal.vue'
@@ -50,6 +51,22 @@ const editPackFormRef = ref(null)
 const qrData = ref(null)
 const qrLoading = ref(false)
 const qrError = ref('')
+const savingQr = ref(false)
+
+async function downloadQr() {
+  if (!qrData.value?.svg || savingQr.value) return
+  savingQr.value = true
+  try {
+    await savePromptPayQrImage({
+      svg: qrData.value.svg,
+      recipientName: qrData.value.recipientName || '',
+      amountText: totalAmountText.value,
+      eventTitle: content.value?.event?.title || '',
+    })
+  } finally {
+    savingQr.value = false
+  }
+}
 
 const qrImageSrc = computed(() =>
   qrData.value?.svg
@@ -851,6 +868,10 @@ onBeforeUnmount(() => {
                       <strong>{{ qrData.recipientName }}</strong>
                       <span>ยอดชำระ ฿{{ totalAmountText }}</span>
                     </div>
+                    <button type="button" class="reg-btn-outline reg-qr-save-btn" :disabled="savingQr" @click="downloadQr">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m7 10 5 5 5-5" /><path d="M12 15V3" /></svg>
+                      <span>{{ savingQr ? 'กำลังเตรียมรูป…' : 'บันทึกรูป QR' }}</span>
+                    </button>
                   </template>
                   <div v-else class="reg-qr-placeholder">
                     <span>ยอดชำระ ฿{{ totalAmountText }}</span>
@@ -1136,6 +1157,7 @@ onBeforeUnmount(() => {
 .reg-qr-image { display: block; width: 184px; height: 184px; border-radius: 6px; border: 1px solid #ece2e0; background: #ffffff; }
 .reg-qr-meta { display: grid; gap: 2px; font-size: 12.5px; color: #3d2e31; }
 .reg-qr-meta strong { color: #271b1d; font-size: 13px; }
+.reg-qr-save-btn { gap: 6px; min-height: 34px; padding: 5px 14px; font-size: 12px; margin-top: 2px; }
 .reg-hidden-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 
 .reg-info-box { padding: 8px 12px; border-radius: 4px; background: #f8f4f3; color: #5b4c4f; font-size: 12px; }

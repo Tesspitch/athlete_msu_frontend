@@ -146,7 +146,11 @@ function formatThaiDate(value) {
 function eventSubtitle(event) {
   const location = event.location || 'ยังไม่ระบุสถานที่'
   const distanceList = event.distances.map((d) => d.name).filter(Boolean).join(' / ')
-  return distanceList ? `${location} · ${distanceList}` : location
+  const base = distanceList ? `${location} · ${distanceList}` : location
+  if (member.value?.isAdmin && event.organizerName) {
+    return `${base} · ผู้จัด: ${event.organizerName}`
+  }
+  return base
 }
 
 function quotaText(event) {
@@ -833,6 +837,12 @@ function requireSignIn() {
                     <span>บัญชีรับเงินค่าสมัคร (PromptPay) <span class="optional-label">(แสดงเฉพาะบัญชีที่คุณเป็นผู้สร้าง)</span></span>
                     <select v-model="editor.promptpayRecipientId">
                       <option :value="null">ยังไม่ระบุบัญชีรับเงิน</option>
+                      <option
+                        v-if="editor.promptpayRecipientId != null && !promptpayAccounts.some((acc) => acc.id === editor.promptpayRecipientId)"
+                        :value="editor.promptpayRecipientId"
+                      >
+                        {{ editor.promptpayDisplayName || 'บัญชีผู้จัดงาน' }} (บัญชีผู้จัดงาน)
+                      </option>
                       <option v-for="acc in promptpayAccounts" :key="acc.id" :value="acc.id">
                         {{ acc.displayName }} ({{ acc.promptpayIdMasked }})
                       </option>
@@ -847,11 +857,14 @@ function requireSignIn() {
                 <div class="setup-publication-row">
                   <p class="publication-status">สถานะปัจจุบัน <span class="status-pill" :class="statusClass(editor.status)">{{ statusLabels[editor.status] || editor.status }}</span></p>
                   <div class="publication-actions">
-                    <button v-if="editor.status !== 'DRAFT'" type="button" class="secondary-button" :disabled="saving" @click="revertToDraft">เปลี่ยนเป็นแบบร่าง</button>
+                    <button v-if="editor.status !== 'DRAFT' && (member.isAdmin || !editor.registrations?.length)" type="button" class="secondary-button" :disabled="saving" @click="revertToDraft">เปลี่ยนเป็นแบบร่าง</button>
                     <button v-if="editor.status === 'PUBLISHED'" type="button" class="secondary-button" :disabled="saving" @click="completeEvent">จบกิจกรรม</button>
-                    <button v-if="editor.status === 'DRAFT' || editor.status === 'PUBLISHED'" type="button" class="secondary-button" :disabled="saving" @click="cancelEvent">ยกเลิกกิจกรรม</button>
+                    <button v-if="member.isAdmin && (editor.status === 'DRAFT' || editor.status === 'PUBLISHED')" type="button" class="secondary-button" :disabled="saving" @click="cancelEvent">ยกเลิกกิจกรรม</button>
                   </div>
                 </div>
+                <p v-if="!member.isAdmin && editor.status !== 'DRAFT'" class="setup-hint">
+                  หากต้องการยกเลิกการจัดกิจกรรม กรุณาติดต่อผู้ดูแลระบบ (ADMIN)
+                </p>
               </div>
             </section>
 

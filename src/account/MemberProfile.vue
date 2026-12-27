@@ -6,6 +6,7 @@ import { useBrand } from '../composables/useBrand.js'
 
 const { brand } = useBrand()
 import { optimizeImageFile } from '../utils/imageOptimize.js'
+import { savePromptPayQrImage } from '../utils/savePromptPayQr.js'
 import SearchableSelect from '../components/SearchableSelect.vue'
 import ThaiDatePicker from '../components/ThaiDatePicker.vue'
 import ResultModal from '../components/ResultModal.vue'
@@ -309,6 +310,22 @@ const payingItem = ref(null)
 const payQr = ref(null)
 const payQrLoading = ref(false)
 const payQrError = ref('')
+const savingPayQr = ref(false)
+
+async function downloadPayModalQr() {
+  if (!payQr.value?.svg || !payingItem.value || savingPayQr.value) return
+  savingPayQr.value = true
+  try {
+    await savePromptPayQrImage({
+      svg: payQr.value.svg,
+      recipientName: payQr.value.recipientName || '',
+      amountText: Number(payingItem.value.amount ?? payingItem.value.price).toLocaleString('th-TH'),
+      eventTitle: payingItem.value.eventTitle || '',
+    })
+  } finally {
+    savingPayQr.value = false
+  }
+}
 const paySlipFile = ref(null)
 const payError = ref('')
 const paySubmitting = ref(false)
@@ -750,6 +767,10 @@ onMounted(loadAll)
             <img :src="payQrSrc" alt="QR Code พร้อมเพย์สำหรับชำระค่าสมัคร" />
             <strong>{{ payQr.recipientName }}</strong>
             <span>ยอดชำระ ฿{{ Number(payingItem.amount ?? payingItem.price).toLocaleString('th-TH') }}</span>
+            <button type="button" class="profile-btn-outline pay-qr-save-btn" :disabled="savingPayQr" @click="downloadPayModalQr">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m7 10 5 5 5-5" /><path d="M12 15V3" /></svg>
+              <span>{{ savingPayQr ? 'กำลังเตรียมรูป…' : 'บันทึกรูป QR' }}</span>
+            </button>
           </template>
           <div v-else class="pay-qr-empty">{{ payQrError || 'ไม่พบ QR พร้อมเพย์สำหรับกิจกรรมนี้' }}</div>
         </div>
@@ -1133,6 +1154,7 @@ onMounted(loadAll)
   font-size: 13px;
 }
 .pay-modal-qr img { width: 180px; height: 180px; border-radius: 6px; border: 1px solid #ece2e0; background: #fff; }
+.pay-qr-save-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 12px; font-size: 12px; margin-top: 2px; }
 .pay-qr-empty { padding: 18px 0; color: #7e7073; font-size: 12.5px; text-align: center; }
 .pay-slip-picker {
   display: grid;
