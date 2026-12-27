@@ -107,7 +107,7 @@ async function updateRole(target, nextRole) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ role: nextRole }),
     })
-    if (nextRole !== 'ADMIN' && !hasSearched.value) {
+    if (nextRole === 'GUEST' && !hasSearched.value) {
       members.value = members.value.filter((item) => item.id !== target.id)
     } else {
       members.value = members.value.map((item) => (item.id === target.id ? result.member : item))
@@ -144,7 +144,7 @@ onBeforeUnmount(() => {
       <div>
         <p class="page-eyebrow">MEMBER MANAGEMENT</p>
         <h1>จัดการสมาชิก</h1>
-        <p>ค้นหาบัญชีผู้ใช้ด้วยอีเมลหรือชื่อ และกำหนดสิทธิ์ผู้ดูแลระบบ (ADMIN)</p>
+        <p>ค้นหาบัญชีผู้ใช้ด้วยอีเมลหรือชื่อ และกำหนดสิทธิ์ผู้ดูแลระบบ (ADMIN) หรือผู้จัดงาน (MEMBER)</p>
       </div>
     </header>
 
@@ -174,8 +174,8 @@ onBeforeUnmount(() => {
     <section class="admin-panel event-list-panel" aria-labelledby="members-list-title">
       <div class="event-list-header">
         <div>
-          <h2 id="members-list-title">{{ hasSearched ? 'ผลการค้นหาบัญชีสมาชิก' : 'รายชื่อผู้ดูแลระบบ (ADMIN)' }}</h2>
-          <p class="muted">{{ hasSearched ? 'เลือกเพิ่มหรือลดสิทธิ์ผู้ดูแลจากผลลัพธ์ด้านล่าง' : 'แสดงเฉพาะบัญชี ADMIN · พิมพ์อีเมลเพื่อค้นหาบัญชีอื่นและเพิ่มสิทธิ์' }}</p>
+          <h2 id="members-list-title">{{ hasSearched ? 'ผลการค้นหาบัญชีสมาชิก' : 'รายชื่อผู้ดูแลและผู้จัดงาน (ADMIN / MEMBER)' }}</h2>
+          <p class="muted">{{ hasSearched ? 'เลือกเปลี่ยนสิทธิ์จากเมนูจัดการด้านขวา' : 'แสดงบัญชี ADMIN และ MEMBER · พิมพ์อีเมลเพื่อค้นหาบัญชีอื่นและกำหนดสิทธิ์' }}</p>
         </div>
         <form class="event-list-tools" @submit.prevent="loadMembers()">
           <label class="search-field">

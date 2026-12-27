@@ -37,6 +37,9 @@ const coverError = ref('')
 const descriptionVersion = ref(0)
 const promptpayAccounts = ref([])
 const member = ref(null)
+const canAccessWorkspace = computed(() =>
+  Boolean(member.value?.isAdmin || member.value?.canManageEvents || member.value?.roleName === 'MEMBER'),
+)
 const searchQuery = ref('')
 const statusFilter = ref('ALL')
 const activeSection = ref('events')
@@ -80,7 +83,7 @@ async function runConfirm() {
 onMounted(async () => {
   try {
     member.value = await currentMember()
-    if (member.value.isAdmin) {
+    if (canAccessWorkspace.value) {
       const [data, ppRes] = await Promise.all([
         loadDatabaseAdmin(),
         fetch(apiUrl('/api/admin/promptpay'), { credentials: apiCredentials }).then((r) => (r.ok ? r.json() : { items: [] })).catch(() => ({ items: [] })),
@@ -187,6 +190,7 @@ function openRegistrations(event) {
 }
 
 function selectTrackSection() {
+  if (!member.value?.isAdmin) return
   activeSection.value = 'track'
   notice.value = ''
   error.value = ''
@@ -194,6 +198,7 @@ function selectTrackSection() {
 }
 
 function selectMembersSection() {
+  if (!member.value?.isAdmin) return
   activeSection.value = 'members'
   notice.value = ''
   error.value = ''
@@ -201,6 +206,7 @@ function selectMembersSection() {
 }
 
 function selectHomeSection() {
+  if (!member.value?.isAdmin) return
   activeSection.value = 'home'
   notice.value = ''
   error.value = ''
@@ -462,7 +468,7 @@ function requireSignIn() {
 </script>
 
 <template>
-  <div v-if="member?.isAdmin" class="admin-shell" :class="{ 'sidebar-closed': !sidebarOpen }">
+  <div v-if="canAccessWorkspace" class="admin-shell" :class="{ 'sidebar-closed': !sidebarOpen }">
     <div v-if="sidebarOpen" class="sidebar-backdrop" aria-hidden="true" @click="sidebarOpen = false"></div>
     <aside id="admin-sidebar" class="admin-sidebar" :class="{ 'is-collapsed': !sidebarOpen }">
       <div class="admin-sidebar-top">
@@ -475,12 +481,12 @@ function requireSignIn() {
           </span>
           <span class="admin-brand-copy"><strong>{{ brand.name }}</strong><small>{{ brand.subtitle }}</small></span>
         </a>
-        <span class="admin-workspace-badge">ADMIN WORKSPACE</span>
+        <span class="admin-workspace-badge">{{ member.isAdmin ? 'ADMIN WORKSPACE' : 'MEMBER WORKSPACE' }}</span>
       </div>
 
       <div class="admin-nav-group">
         <p class="admin-nav-label">เมนูจัดการ</p>
-        <nav aria-label="เมนูผู้ดูแล">
+        <nav aria-label="เมนูจัดการกิจกรรม">
           <button type="button" class="side-link" :title="sidebarOpen ? undefined : 'จัดการกิจกรรม'" :aria-label="sidebarOpen ? undefined : 'จัดการกิจกรรม'" :aria-current="activeSection === 'events' ? 'page' : undefined" @click="selectEventsSection">
             <span class="side-link-inner">
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>
@@ -488,7 +494,7 @@ function requireSignIn() {
             </span>
             <svg v-if="activeSection === 'events'" class="side-link-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
           </button>
-          <button type="button" class="side-link" :title="sidebarOpen ? undefined : 'จัดการหน้าแรก'" :aria-label="sidebarOpen ? undefined : 'จัดการหน้าแรก'" :aria-current="activeSection === 'home' ? 'page' : undefined" @click="selectHomeSection">
+          <button v-if="member.isAdmin" type="button" class="side-link" :title="sidebarOpen ? undefined : 'จัดการหน้าแรก'" :aria-label="sidebarOpen ? undefined : 'จัดการหน้าแรก'" :aria-current="activeSection === 'home' ? 'page' : undefined" @click="selectHomeSection">
             <span class="side-link-inner">
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5" /><path d="M5 9.5V20h14V9.5" /></svg>
               <span class="side-link-text">จัดการหน้าแรก</span>
@@ -502,14 +508,14 @@ function requireSignIn() {
             </span>
             <svg v-if="activeSection === 'promptpay'" class="side-link-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
           </button>
-          <button type="button" class="side-link" :title="sidebarOpen ? undefined : 'จัดการสมาชิก'" :aria-label="sidebarOpen ? undefined : 'จัดการสมาชิก'" :aria-current="activeSection === 'members' ? 'page' : undefined" @click="selectMembersSection">
+          <button v-if="member.isAdmin" type="button" class="side-link" :title="sidebarOpen ? undefined : 'จัดการสมาชิก'" :aria-label="sidebarOpen ? undefined : 'จัดการสมาชิก'" :aria-current="activeSection === 'members' ? 'page' : undefined" @click="selectMembersSection">
             <span class="side-link-inner">
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" /></svg>
               <span class="side-link-text">จัดการสมาชิก</span>
             </span>
             <svg v-if="activeSection === 'members'" class="side-link-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
           </button>
-          <button type="button" class="side-link" :title="sidebarOpen ? undefined : 'การแข่งขัน Track'" :aria-label="sidebarOpen ? undefined : 'การแข่งขัน Track'" :aria-current="activeSection === 'track' ? 'page' : undefined" @click="selectTrackSection">
+          <button v-if="member.isAdmin" type="button" class="side-link" :title="sidebarOpen ? undefined : 'การแข่งขัน Track'" :aria-label="sidebarOpen ? undefined : 'การแข่งขัน Track'" :aria-current="activeSection === 'track' ? 'page' : undefined" @click="selectTrackSection">
             <span class="side-link-inner">
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="6" /><path d="M8 12h8" /></svg>
               <span class="side-link-text">การแข่งขัน Track</span>
@@ -542,7 +548,7 @@ function requireSignIn() {
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" /></svg>
           </button>
           <nav class="admin-breadcrumb" aria-label="ตำแหน่งปัจจุบัน">
-            <span>แอดมิน</span>
+            <span>{{ member.isAdmin ? 'แอดมิน' : 'ผู้จัดงาน' }}</span>
             <span class="breadcrumb-sep" aria-hidden="true"><AppIcon name="chevron-right" :size="13" /></span>
             <button v-if="editor || activeSection !== 'events'" type="button" class="breadcrumb-link" @click="selectEventsSection">จัดการกิจกรรม</button>
             <strong v-else>จัดการกิจกรรม</strong>
@@ -580,10 +586,10 @@ function requireSignIn() {
       </header>
 
       <main class="admin-main">
-        <AdminHomeEditor v-if="activeSection === 'home'" @session-expired="requireSignIn" />
+        <AdminHomeEditor v-if="activeSection === 'home' && member.isAdmin" @session-expired="requireSignIn" />
         <AdminPromptPay v-else-if="activeSection === 'promptpay'" @session-expired="requireSignIn" />
-        <AdminMembers v-else-if="activeSection === 'members'" @session-expired="requireSignIn" />
-        <template v-else-if="activeSection === 'track'">
+        <AdminMembers v-else-if="activeSection === 'members' && member.isAdmin" @session-expired="requireSignIn" />
+        <template v-else-if="activeSection === 'track' && member.isAdmin">
           <header class="page-heading">
             <div>
               <p class="page-eyebrow">TRACK &amp; FIELD</p>
@@ -954,13 +960,13 @@ function requireSignIn() {
     </div>
   </div>
   <main v-else class="admin-gate admin-panel">
-    <h1>ผู้ดูแลกิจกรรม</h1>
+    <h1>จัดการกิจกรรม</h1>
     <p v-if="loading" role="status">กำลังตรวจสอบบัญชี…</p>
     <template v-else>
       <p v-if="error" class="message message-error" role="alert">{{ error }}</p>
-      <p v-if="member">บัญชี “{{ member.name }}” ไม่มีสิทธิ์จัดการกิจกรรม (ต้องใช้บัญชีผู้ดูแล)</p>
+      <p v-if="member">บัญชี “{{ member.name }}” ไม่มีสิทธิ์จัดการกิจกรรม (ต้องใช้บัญชีสมาชิกผู้จัดงาน MEMBER หรือผู้ดูแลระบบ ADMIN)</p>
       <button v-if="member" type="button" class="secondary-button" @click="signOut">ออกจากระบบเพื่อสลับบัญชี</button>
-      <a v-else :href="signInUrl" class="secondary-button">เปิดหน้าเข้าสู่ระบบผู้ดูแล</a>
+      <a v-else :href="signInUrl" class="secondary-button">เปิดหน้าเข้าสู่ระบบ</a>
       <a :href="homeUrl" class="back-link">กลับหน้าเว็บไซต์</a>
     </template>
   </main>

@@ -102,14 +102,14 @@ onMounted(() => {
           >{{ navLabels[section.id] }}</a>
           <div class="mobile-nav-auth">
             <template v-if="member">
-              <a v-if="member.isAdmin" class="mobile-nav-admin" :href="baseUrl + 'admin/'" @click="menuOpen = false">หน้าผู้ดูแลระบบ</a>
+              <a v-if="member.isAdmin || member.canManageEvents" class="mobile-nav-admin" :href="baseUrl + 'admin/'" @click="menuOpen = false">{{ member.isAdmin ? 'หน้าผู้ดูแลระบบ' : 'จัดการกิจกรรม' }}</a>
               <a class="mobile-nav-cta" :href="baseUrl + 'account/'" @click="menuOpen = false">{{ member.name }}</a>
             </template>
             <a v-else class="mobile-nav-cta" :href="loginLink(baseUrl)" @click="menuOpen = false">เข้าสู่ระบบ <AppIcon name="arrow-up-right" :size="15" /></a>
           </div>
         </nav>
         <div v-if="member" class="header-account">
-          <a v-if="member.isAdmin" class="header-admin-link" :href="baseUrl + 'admin/'">ผู้ดูแล</a>
+          <a v-if="member.isAdmin || member.canManageEvents" class="header-admin-link" :href="baseUrl + 'admin/'">{{ member.isAdmin ? 'ผู้ดูแล' : 'จัดการกิจกรรม' }}</a>
           <a class="header-action header-member" :href="baseUrl + 'account/'" :title="member.name">
             <span class="header-member-name">{{ member.name }}</span>
           </a>

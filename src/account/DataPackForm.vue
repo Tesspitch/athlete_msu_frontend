@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { api } from './authClient.js'
 import { calculateAge, matchAgeGroup } from './ageGroup.js'
 import SearchableSelect from '../components/SearchableSelect.vue'
@@ -7,6 +7,7 @@ import ThaiDatePicker from '../components/ThaiDatePicker.vue'
 
 const emit = defineEmits(['saved', 'cancel'])
 const props = defineProps({
+  initialData: { type: Object, default: null },
   showCancel: Boolean,
   referenceDate: { type: String, default: '' },
   ageCalcRule: { type: String, default: 'YEAR_DIFF' },
@@ -60,25 +61,54 @@ const districts = ref([])
 const subdistricts = ref([])
 const saving = ref(false)
 const error = ref('')
+const savedSnapshot = ref('')
 
-const form = ref({
-  firstname: '',
-  lastname: '',
-  nid: '',
-  tel: '',
-  birthday: '',
-  email: '',
-  genderId: '',
-  bloodId: '',
-  provinceId: '',
-  districtId: '',
-  subdistId: '',
-  addr1: '',
-  addr2: '',
-  emergencyName: '',
-  emergencyTel: '',
-  emergencyRelation: '',
-})
+function emptyForm() {
+  return {
+    firstname: '',
+    lastname: '',
+    nid: '',
+    tel: '',
+    birthday: '',
+    email: '',
+    genderId: options.value.genders[0]?.id ?? '',
+    bloodId: options.value.bloods[0]?.id ?? '',
+    provinceId: '',
+    districtId: '',
+    subdistId: '',
+    addr1: '',
+    addr2: '',
+    emergencyName: '',
+    emergencyTel: '',
+    emergencyRelation: '',
+  }
+}
+
+const form = ref(emptyForm())
+
+function serializeForm(f) {
+  return JSON.stringify({
+    firstname: String(f.firstname || '').trim(),
+    lastname: String(f.lastname || '').trim(),
+    nid: String(f.nid || '').trim(),
+    tel: String(f.tel || '').trim(),
+    birthday: String(f.birthday || ''),
+    email: String(f.email || '').trim(),
+    genderId: String(f.genderId ?? ''),
+    bloodId: String(f.bloodId ?? ''),
+    provinceId: String(f.provinceId ?? ''),
+    districtId: String(f.districtId ?? ''),
+    subdistId: String(f.subdistId ?? ''),
+    addr1: String(f.addr1 || '').trim(),
+    addr2: String(f.addr2 || '').trim(),
+    emergencyName: String(f.emergencyName || '').trim(),
+    emergencyTel: String(f.emergencyTel || '').trim(),
+    emergencyRelation: String(f.emergencyRelation || '').trim(),
+  })
+}
+
+const isEditing = computed(() => Boolean(props.initialData?.id))
+const isDirty = computed(() => Boolean(savedSnapshot.value) && serializeForm(form.value) !== savedSnapshot.value)
 
 const selectedSubdistrict = computed(() =>
   subdistricts.value.find((item) => Number(item.id) === Number(form.value.subdistId)),
@@ -132,29 +162,76 @@ async function onDistrictChange() {
   await loadSubdistricts(form.value.districtId)
 }
 
+async function applyInitialData(pack) {
+  error.value = ''
+  if (!pack || !pack.id) {
+    form.value = emptyForm()
+    districts.value = []
+    subdistricts.value = []
+    savedSnapshot.value = ''
+    return
+  }
+  const nextForm = {
+    firstname: pack.firstname || '',
+    lastname: pack.lastname || '',
+    nid: pack.nid || '',
+    tel: pack.tel || '',
+    birthday: pack.birthday || '',
+    email: pack.email || '',
+    genderId: pack.genderId ?? '',
+    bloodId: pack.bloodId ?? '',
+    provinceId: pack.provinceId ?? '',
+    districtId: pack.districtId ?? '',
+    subdistId: pack.subdistId ?? '',
+    addr1: pack.addr1 || '',
+    addr2: pack.addr2 || '',
+    emergencyName: pack.emergencyName || '',
+    emergencyTel: pack.emergencyTel || '',
+    emergencyRelation: pack.emergencyRelation || '',
+  }
+  form.value = nextForm
+  savedSnapshot.value = serializeForm(nextForm)
+  if (pack.provinceId) await loadDistricts(pack.provinceId)
+  if (pack.districtId) await loadSubdistricts(pack.districtId)
+}
+
+watch(() => props.initialData, (pack) => {
+  applyInitialData(pack)
+}, { immediate: true })
+
 async function save() {
-  if (saving.value) return
+  if (saving.value) return false
   saving.value = true
   error.value = ''
   try {
-    const result = await api('/api/me/datapacks', {
-      method: 'POST',
+    const targetId = props.initialData?.id
+    const path = targetId ? `/api/me/datapacks/${encodeURIComponent(targetId)}` : '/api/me/datapacks'
+    const method = targetId ? 'PATCH' : 'POST'
+    const result = await api(path, {
+      method,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(form.value),
     })
-    emit('saved', result)
+    savedSnapshot.value = serializeForm(form.value)
+    emit('saved', { ...result, updatedId: targetId ? String(targetId) : undefined })
+    return true
   } catch (err) {
     error.value = err.message
+    return false
   } finally {
     saving.value = false
   }
 }
 
+defineExpose({ isDirty, save })
+
 onMounted(async () => {
   try {
     options.value = await fetchCachedMaster('options', '/api/master/options')
-    if (options.value.genders.length) form.value.genderId = options.value.genders[0].id
-    if (options.value.bloods.length) form.value.bloodId = options.value.bloods[0].id
+    if (!props.initialData?.id) {
+      if (options.value.genders.length && !form.value.genderId) form.value.genderId = options.value.genders[0].id
+      if (options.value.bloods.length && !form.value.bloodId) form.value.bloodId = options.value.bloods[0].id
+    }
   } catch (err) {
     error.value = err.message
   }
@@ -204,9 +281,10 @@ onMounted(async () => {
 
     <div class="dpf-actions">
       <button v-if="showCancel" type="button" class="dpf-btn-outline" @click="emit('cancel')">ยกเลิก</button>
-      <button type="submit" class="dpf-btn-primary" :disabled="saving">
-        {{ saving ? 'กำลังบันทึก…' : 'บันทึก' }}
+      <button type="submit" class="dpf-btn-primary" :disabled="saving || (isEditing && !isDirty)">
+        {{ saving ? 'กำลังบันทึก…' : (isEditing ? (isDirty ? 'บันทึกการแก้ไขข้อมูล' : 'ข้อมูลล่าสุดแล้ว') : 'บันทึกโปรไฟล์ใหม่') }}
       </button>
+      <span v-if="isEditing && isDirty" class="dpf-dirty-note">มีการแก้ไขข้อมูล — กดบันทึกหรือกดไปขั้นตอนถัดไปเพื่อบันทึกอัตโนมัติ</span>
     </div>
   </form>
 </template>
@@ -236,7 +314,8 @@ onMounted(async () => {
 .dpf-form input:focus { border-color: #c22133; outline: none; box-shadow: 0 0 0 3px #fbecef; }
 .dpf-form input[readonly],
 .dpf-form input:disabled { background: #f8f4f3; color: #5b4c4f; cursor: not-allowed; }
-.dpf-actions { display: flex; justify-content: flex-start; gap: 8px; padding-top: 6px; }
+.dpf-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 8px 12px; padding-top: 6px; }
+.dpf-dirty-note { font-size: 11.5px; font-weight: 600; color: #92400e; }
 .dpf-btn-primary, .dpf-btn-outline {
   min-height: 36px;
   padding: 6px 18px;

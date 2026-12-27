@@ -46,10 +46,27 @@ function regisWindowText(event) {
   return `เปิดรับสมัคร ${start} – ${formatThaiDate(event.registrationEndsAt)}`
 }
 
+function allDistancesFull(event) {
+  return Boolean(event?.distances?.length) && event.distances.every(
+    (d) => d.capacity != null && Number(d.registeredCount || 0) >= Number(d.capacity),
+  )
+}
+
 function statusLabel(event) {
   if (status.value === 'examples') return 'ตัวอย่าง'
   if (event.status === 'COMPLETED') return 'จบกิจกรรม'
-  return event.registrationOpen ? 'เปิดรับสมัคร' : 'เผยแพร่แล้ว'
+  if (event.registrationState === 'UPCOMING') return 'ยังไม่เปิดรับสมัคร'
+  if (!event.registrationOpen || event.registrationState === 'CLOSED') return 'ปิดรับสมัครแล้ว'
+  if (allDistancesFull(event)) return 'เต็มโควตาแล้ว'
+  return 'เปิดรับสมัคร'
+}
+
+function statusBadgeClass(event) {
+  if (status.value === 'examples') return 'is-open'
+  if (event.status === 'COMPLETED') return 'is-muted'
+  if (event.registrationState === 'UPCOMING') return 'is-amber'
+  if (!event.registrationOpen || event.registrationState === 'CLOSED' || allDistancesFull(event)) return 'is-muted'
+  return 'is-open'
 }
 
 function registerUrl(event) {
@@ -115,7 +132,7 @@ onBeforeUnmount(() => request?.abort())
         </div>
         <div class="he-featured-body">
           <div class="he-badges">
-            <span class="he-badge" :class="featuredItem.status === 'COMPLETED' ? 'is-muted' : 'is-open'">{{ statusLabel(featuredItem) }}</span>
+            <span class="he-badge" :class="statusBadgeClass(featuredItem)">{{ statusLabel(featuredItem) }}</span>
             <span class="he-badge is-rose">วิ่งถนน</span>
           </div>
           <h3>{{ featuredItem.title }}</h3>
@@ -145,7 +162,7 @@ onBeforeUnmount(() => request?.abort())
             <img :src="coverSrc(item)" :alt="item.title" loading="lazy" @error="onCoverError" />
           </div>
           <div class="he-card-body">
-            <span class="he-badge" :class="item.status === 'COMPLETED' ? 'is-muted' : 'is-open'">{{ statusLabel(item) }}</span>
+            <span class="he-badge" :class="statusBadgeClass(item)">{{ statusLabel(item) }}</span>
             <h3>{{ item.title }}</h3>
             <p class="he-card-meta">
               <span>{{ formatThaiDate(item.startsAt) }}</span>
@@ -248,6 +265,7 @@ onBeforeUnmount(() => request?.abort())
 }
 
 .he-badge.is-open { background: #e8f8ee; color: #16794a; }
+.he-badge.is-amber { background: #fef3c7; color: #92400e; }
 .he-badge.is-rose { background: #fbecef; color: #c22133; }
 .he-badge.is-muted { background: #f2edee; color: #675a5c; }
 

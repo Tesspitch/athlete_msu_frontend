@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { api, baseUrl, currentMember, loginLink } from './authClient.js'
 import { apiCredentials, apiUrl } from '../config/api.js'
 import { useBrand } from '../composables/useBrand.js'
@@ -44,6 +44,9 @@ const slipFile = ref(null)
 const slipError = ref('')
 const showNewProfileForm = ref(false)
 const profileNotice = ref('')
+const fullDataPacks = ref([])
+const loadingDataPacks = ref(false)
+const editPackFormRef = ref(null)
 const qrData = ref(null)
 const qrLoading = ref(false)
 const qrError = ref('')
@@ -81,6 +84,9 @@ const selectedDistance = computed(() =>
 const selectedProfile = computed(() =>
   content.value?.profiles?.find((p) => String(p.id) === String(selectedProfileId.value)) ?? null,
 )
+const selectedFullDataPack = computed(() =>
+  fullDataPacks.value.find((p) => String(p.id) === String(selectedProfileId.value)) ?? null,
+)
 
 const selectedDistanceHasAgeGroups = computed(() =>
   Boolean(selectedDistance.value?.ageGroups?.length),
@@ -96,12 +102,74 @@ const selectedProfileMatchesAgeGroup = computed(() =>
   !selectedDistanceHasAgeGroups.value || Boolean(selectedProfileAgeGroup.value),
 )
 
+function isProfileDuplicateInDistance(profile) {
+  if (!profile || !selectedDistanceId.value) return false
+  return Array.isArray(profile.registeredDistanceIds) && profile.registeredDistanceIds.includes(String(selectedDistanceId.value))
+}
+
+const selectedProfileIsDuplicate = computed(() => isProfileDuplicateInDistance(selectedProfile.value))
+
 const isFreeEvent = computed(() => selectedDistance.value && Number(selectedDistance.value.price) === 0)
+
+const nowMs = ref(Date.now())
+let countdownTimer = null
+let autoRefreshedOpen = false
+
+function parseThaiIsoMs(value) {
+  if (!value || typeof value !== 'string') return NaN
+  const m = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})(?::(\d{2}))?$/.exec(value.trim())
+  if (m) return Date.parse(`${m[1]}:${m[2] || '00'}+07:00`)
+  return Date.parse(value)
+}
+
+const registrationState = computed(() => {
+  const ev = content.value?.event
+  if (!ev) return 'CLOSED'
+  if (ev.registrationState) return ev.registrationState
+  return ev.registrationOpen ? 'OPEN' : 'CLOSED'
+})
+
+const openTargetMs = computed(() => parseThaiIsoMs(content.value?.event?.registrationStartsAt))
+
+const remainingToOpenMs = computed(() => {
+  if (!Number.isFinite(openTargetMs.value)) return 0
+  return Math.max(0, openTargetMs.value - nowMs.value)
+})
+
+const countdownButtonText = computed(() => {
+  const totalSec = Math.ceil(remainingToOpenMs.value / 1000)
+  if (totalSec <= 0) return 'กำลังเปิดรับสมัคร…'
+  const days = Math.floor(totalSec / 86400)
+  const hours = Math.floor((totalSec % 86400) / 3600)
+  const mins = Math.floor((totalSec % 3600) / 60)
+  const secs = totalSec % 60
+  const pad = (n) => String(n).padStart(2, '0')
+  if (days > 0) return `เปิดรับใน ${days} วัน ${pad(hours)}:${pad(mins)}:${pad(secs)}`
+  if (hours > 0) return `เปิดรับใน ${hours} ชม. ${pad(mins)} นาที ${pad(secs)} วิ`
+  if (mins > 0) return `เปิดรับใน ${mins} นาที ${pad(secs)} วินาที`
+  return `เปิดรับใน ${secs} วินาที`
+})
+
+const isRegistrationOpen = computed(() =>
+  Boolean(content.value?.event?.registrationOpen) && registrationState.value === 'OPEN',
+)
+
+const registrationClosedText = computed(() => {
+  const ev = content.value?.event
+  if (!ev) return 'ปิดรับสมัครแล้ว'
+  if (ev.status === 'COMPLETED') return 'กิจกรรมนี้จบการแข่งขันแล้ว'
+  if (registrationState.value === 'UPCOMING') {
+    return `ยังไม่ถึงเวลาเปิดรับสมัคร (เปิดวันที่ ${formatThaiDateTime(ev.registrationStartsAt)})`
+  }
+  return ev.registrationEndsAt
+    ? `ปิดรับสมัครแล้ว (สิ้นสุดเมื่อ ${formatThaiDateTime(ev.registrationEndsAt)})`
+    : 'ปิดรับสมัครแล้ว'
+})
 
 const stepCompletion = computed(() => {
   const detailsDone = Boolean(content.value?.event)
   const distanceDone = Boolean(selectedDistance.value && selectedDistance.value.available)
-  const profileDone = Boolean(selectedProfile.value && selectedProfileMatchesAgeGroup.value)
+  const profileDone = Boolean(selectedProfile.value && selectedProfileMatchesAgeGroup.value && !selectedProfileIsDuplicate.value)
   const accessories = selectedDistance.value?.accessories ?? []
   const needsSizeSelection = accessories.some((acc) => acc.sizes?.length)
   const kitDone = distanceDone && (
@@ -125,8 +193,9 @@ const missingSteps = computed(() =>
   steps.filter((s) => !stepCompletion.value[s.id]),
 )
 
-const canSubmit = computed(() => missingSteps.value.length === 0)
+const canSubmit = computed(() => isRegistrationOpen.value && missingSteps.value.length === 0)
 const canPayLater = computed(() =>
+  isRegistrationOpen.value &&
   !isFreeEvent.value &&
   stepCompletion.value[1] &&
   stepCompletion.value[2] &&
@@ -188,11 +257,17 @@ function selectDistance(distance) {
   selectedSizes.value = nextSizes
 }
 
-function goStep(stepId) {
+async function goStep(stepId) {
+  if (stepId >= 2 && !isRegistrationOpen.value) return
   if (stepId >= 3 && !member.value) {
     location.href = loginLink(next)
     return
   }
+  if (currentStep.value === 3 && stepId > 3 && editPackFormRef.value?.isDirty) {
+    const ok = await editPackFormRef.value.save()
+    if (!ok) return
+  }
+  if (stepId >= 3 && !fullDataPacks.value.length) loadFullDataPacks()
   currentStep.value = stepId
   const nextVisited = new Set(visitedSteps.value)
   nextVisited.add(stepId)
@@ -202,6 +277,7 @@ function goStep(stepId) {
 }
 
 function startRegistration() {
+  if (!isRegistrationOpen.value) return
   if (!member.value) {
     location.href = loginLink(next)
     return
@@ -228,8 +304,22 @@ async function onSlipChange(event) {
   })
 }
 
-function onDataPackSaved(result) {
-  const items = Array.isArray(result.items) ? result.items : []
+async function loadFullDataPacks() {
+  if (!member.value || loadingDataPacks.value) return
+  loadingDataPacks.value = true
+  try {
+    const res = await api('/api/me/datapacks')
+    fullDataPacks.value = Array.isArray(res.items) ? res.items : []
+  } catch {
+    fullDataPacks.value = []
+  } finally {
+    loadingDataPacks.value = false
+  }
+}
+
+function syncProfilesFromItems(items) {
+  const prevById = new Map((content.value?.profiles || []).map((p) => [String(p.id), p.registeredDistanceIds || []]))
+  fullDataPacks.value = items
   content.value.profiles = items.map((p) => {
     const digits = String(p.tel || '').replace(/\D/g, '')
     const telMasked = digits.length >= 4 ? `••• ••• ${digits.slice(-4)}` : ''
@@ -240,12 +330,32 @@ function onDataPackSaved(result) {
       telMasked,
       genderId: p.genderId == null ? null : String(p.genderId),
       genderName: p.genderName || '',
+      registeredDistanceIds: prevById.get(String(p.id)) || [],
     }
   })
+}
+
+function onDataPackSaved(result) {
+  const items = Array.isArray(result.items) ? result.items : []
+  syncProfilesFromItems(items)
+  if (result.updatedId) {
+    selectedProfileId.value = String(result.updatedId)
+    profileNotice.value = 'อัปเดตข้อมูลผู้สมัครเรียบร้อยแล้ว'
+    return
+  }
   const createdId = result.id != null ? String(result.id) : content.value.profiles[0]?.id
   if (createdId) selectedProfileId.value = createdId
   showNewProfileForm.value = false
-  profileNotice.value = 'บันทึกข้อมูลผู้สมัคร (DataPack) และเลือกใช้งานเรียบร้อยแล้ว'
+  profileNotice.value = 'บันทึกข้อมูลผู้สมัครใหม่และเลือกใช้งานเรียบร้อยแล้ว'
+}
+
+async function proceedFromStep3() {
+  if (editPackFormRef.value?.isDirty) {
+    const ok = await editPackFormRef.value.save()
+    if (!ok) return
+  }
+  if (!stepCompletion.value[3]) return
+  goStep(4)
 }
 
 async function handleSubmit(payLater = false) {
@@ -279,10 +389,16 @@ async function handleSubmit(payLater = false) {
     if (!response.ok) {
       const msg = result.message || 'ส่งใบสมัครไม่สำเร็จ กรุณาลองใหม่อีกครั้ง'
       submitError.value = msg
+      const errorTitles = {
+        DUPLICATE_REGISTRATION: 'ลงสมัครซ้ำในระยะนี้',
+        REGISTRATION_NOT_OPEN: 'ยังไม่เปิดรับสมัคร',
+        REGISTRATION_CLOSED: 'ปิดรับสมัครแล้ว',
+        DUPLICATE_SLIP: 'สลิปซ้ำ',
+      }
       resultModal.value = {
         open: true,
         tone: 'error',
-        title: response.status === 409 ? 'สลิปซ้ำ' : 'ไม่ผ่านการตรวจสอบ',
+        title: errorTitles[result.code] || (response.status === 409 ? 'ไม่สามารถสมัครได้' : 'ไม่ผ่านการตรวจสอบ'),
         message: msg,
         bibNumber: '',
         actionText: '',
@@ -332,6 +448,25 @@ function onCoverError(e) {
 }
 
 onMounted(async () => {
+  countdownTimer = window.setInterval(async () => {
+    nowMs.value = Date.now()
+    if (
+      !autoRefreshedOpen &&
+      registrationState.value === 'UPCOMING' &&
+      Number.isFinite(openTargetMs.value) &&
+      nowMs.value >= openTargetMs.value &&
+      /^[a-f0-9-]{36}$/i.test(eventId)
+    ) {
+      autoRefreshedOpen = true
+      try {
+        content.value = await api('/api/v1/events/' + encodeURIComponent(eventId) + '/registration')
+    if (member.value) loadFullDataPacks()
+      } catch {
+        autoRefreshedOpen = false
+      }
+    }
+  }, 1000)
+
   try {
     member.value = await currentMember().catch(() => null)
     if (!/^[a-f0-9-]{36}$/i.test(eventId)) {
@@ -339,10 +474,18 @@ onMounted(async () => {
       return
     }
     content.value = await api('/api/v1/events/' + encodeURIComponent(eventId) + '/registration')
+    if (member.value) loadFullDataPacks()
   } catch (error) {
     message.value = error.message
   } finally {
     loading.value = false
+  }
+})
+
+onBeforeUnmount(() => {
+  if (countdownTimer) {
+    window.clearInterval(countdownTimer)
+    countdownTimer = null
   }
 })
 </script>
@@ -394,7 +537,8 @@ onMounted(async () => {
             'is-done': stepCompletion[step.id],
           }"
           :aria-label="`${step.num} ${step.label}`"
-          :title="step.label"
+          :title="step.id >= 2 && !isRegistrationOpen ? registrationClosedText : step.label"
+          :disabled="step.id >= 2 && !isRegistrationOpen"
           :aria-current="currentStep === step.id ? 'step' : undefined"
           @click="goStep(step.id)"
         >
@@ -450,10 +594,21 @@ onMounted(async () => {
                 </div>
               </div>
 
+              <div v-if="!isRegistrationOpen" class="reg-info-box" :class="registrationState === 'UPCOMING' ? 'is-upcoming' : 'is-closed'" role="status">
+                {{ registrationClosedText }}
+              </div>
+
               <div class="reg-card-footer">
-                <span class="reg-muted">สมัครออนไลน์ / 6 ขั้นตอน</span>
-                <button type="button" class="reg-btn-primary" @click="startRegistration">
+                <span class="reg-muted">{{ isRegistrationOpen ? 'สมัครออนไลน์ / 6 ขั้นตอน' : (registrationState === 'UPCOMING' ? 'เปิดรับสมัคร ' + formatThaiDateTime(content.event.registrationStartsAt) : 'ไม่อยู่ในช่วงเวลาเปิดรับสมัคร') }}</span>
+                <button v-if="isRegistrationOpen" type="button" class="reg-btn-primary" @click="startRegistration">
                   {{ member ? 'เริ่มสมัคร' : 'เข้าสู่ระบบเพื่อสมัคร' }} <AppIcon name="arrow-right" :size="15" />
+                </button>
+                <button v-else-if="registrationState === 'UPCOMING'" type="button" class="reg-btn-primary reg-btn-countdown" disabled>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+                  <span>{{ countdownButtonText }}</span>
+                </button>
+                <button v-else type="button" class="reg-btn-primary" disabled>
+                  ปิดรับสมัครแล้ว
                 </button>
               </div>
             </template>
@@ -523,7 +678,8 @@ onMounted(async () => {
                     <span class="reg-profile-title">
                       <strong>{{ profile.name }}</strong>
                       <span class="reg-pill is-muted">{{ idx === 0 ? 'โปรไฟล์ของฉัน' : 'โปรไฟล์ที่บันทึกไว้' }}</span>
-                      <span v-if="selectedDistanceHasAgeGroups && profileAgeGroup(profile)" class="reg-pill is-green">{{ profileAgeGroup(profile).name }}</span>
+                      <span v-if="isProfileDuplicateInDistance(profile)" class="reg-pill is-warn">ลงสมัครระยะนี้แล้ว</span>
+                      <span v-else-if="selectedDistanceHasAgeGroups && profileAgeGroup(profile)" class="reg-pill is-green">{{ profileAgeGroup(profile).name }}</span>
                       <span v-else-if="selectedDistanceHasAgeGroups" class="reg-pill is-warn">ไม่เข้าเงื่อนไขรุ่นอายุ</span>
                     </span>
                     <small>
@@ -540,7 +696,10 @@ onMounted(async () => {
                 </button>
               </div>
 
-              <p v-if="selectedProfile && selectedDistanceHasAgeGroups && !selectedProfileMatchesAgeGroup" class="reg-alert-error" role="alert">
+              <p v-if="selectedProfile && selectedProfileIsDuplicate" class="reg-alert-error" role="alert">
+                ผู้สมัครที่เลือกลงสมัครในระยะ {{ selectedDistance?.name }} ไปแล้ว กรุณาเลือกโปรไฟล์อื่น หรือเปลี่ยนไปสมัครระยะวิ่งอื่นของกิจกรรมนี้
+              </p>
+              <p v-else-if="selectedProfile && selectedDistanceHasAgeGroups && !selectedProfileMatchesAgeGroup" class="reg-alert-error" role="alert">
                 ผู้สมัครที่เลือกมีอายุ/เพศไม่ตรงกับรุ่นอายุที่เปิดรับสำหรับระยะ {{ selectedDistance?.name }} กรุณาเลือกโปรไฟล์อื่นหรือเปลี่ยนระยะวิ่ง
               </p>
 
@@ -553,11 +712,31 @@ onMounted(async () => {
                 @saved="onDataPackSaved"
                 @cancel="showNewProfileForm = false"
               />
-              <button v-else type="button" class="reg-btn-outline reg-add-profile" @click="showNewProfileForm = true; profileNotice = ''">+ เพิ่มโปรไฟล์ใหม่</button>
+              <template v-else>
+                <button type="button" class="reg-btn-outline reg-add-profile" @click="showNewProfileForm = true; profileNotice = ''">+ เพิ่มโปรไฟล์ใหม่</button>
+
+                <div v-if="selectedProfileId" class="reg-selected-pack-box">
+                  <div class="reg-selected-pack-head">
+                    <strong>ตรวจสอบและแก้ไขข้อมูลผู้สมัครที่เลือก</strong>
+                    <span>แก้ไขข้อมูลด้านล่างได้ทันทีหากพบจุดที่ไม่ถูกต้อง</span>
+                  </div>
+                  <p v-if="loadingDataPacks && !selectedFullDataPack" class="reg-muted">กำลังโหลดรายละเอียดข้อมูลผู้สมัคร…</p>
+                  <DataPackForm
+                    v-else-if="selectedFullDataPack"
+                    :key="'edit-pack-' + selectedFullDataPack.id"
+                    ref="editPackFormRef"
+                    :initial-data="selectedFullDataPack"
+                    :reference-date="content.event.startsAt"
+                    :age-calc-rule="content.event.ageCalcRule || 'YEAR_DIFF'"
+                    :age-groups="selectedDistance?.ageGroups || []"
+                    @saved="onDataPackSaved"
+                  />
+                </div>
+              </template>
 
               <div class="reg-card-footer">
                 <button type="button" class="reg-btn-back" @click="goStep(2)"><AppIcon name="arrow-left" :size="15" /> เลือกระยะวิ่ง</button>
-                <button type="button" class="reg-btn-primary" @click="goStep(4)">ไปเลือกไซส์เสื้อ <AppIcon name="arrow-right" :size="15" /></button>
+                <button type="button" class="reg-btn-primary" :disabled="!stepCompletion[3]" @click="proceedFromStep3">ไปเลือกไซส์เสื้อ <AppIcon name="arrow-right" :size="15" /></button>
               </div>
             </template>
 
@@ -732,7 +911,9 @@ onMounted(async () => {
                   <div><dt>เปิด</dt><dd>{{ formatThaiDateTime(content.event.registrationStartsAt) }}</dd></div>
                   <div><dt>ปิด</dt><dd>{{ content.event.registrationEndsAt ? formatThaiDateTime(content.event.registrationEndsAt) : 'เปิดจนกว่าจะเต็ม' }}</dd></div>
                 </dl>
-                <p class="reg-summary-note">ปิดก่อนกำหนดได้เมื่อเต็มโควตา</p>
+                <p class="reg-summary-note">
+                  {{ isRegistrationOpen ? 'เปิดรับสมัครอยู่ในขณะนี้ · ปิดก่อนกำหนดได้เมื่อเต็มโควตา' : registrationClosedText }}
+                </p>
                 <dl v-if="content.distances.length" class="reg-summary-rows reg-summary-divider">
                   <div v-for="d in content.distances" :key="d.id"><dt>{{ d.name }}</dt><dd>฿{{ Number(d.price).toLocaleString('th-TH') }}</dd></div>
                 </dl>
@@ -889,6 +1070,10 @@ onMounted(async () => {
 .reg-profile-title { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; font-size: 13.5px; }
 .reg-profile-copy small { font-size: 11.5px; color: #7e7073; }
 .reg-add-profile { justify-self: start; }
+.reg-selected-pack-box { display: grid; gap: 8px; margin-top: 4px; padding-top: 12px; border-top: 1px dashed #e4dad8; }
+.reg-selected-pack-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.reg-selected-pack-head strong { font-size: 13.5px; font-weight: 800; color: #271b1d; }
+.reg-selected-pack-head span { font-size: 11.5px; color: #7e7073; }
 
 .reg-kit-list { display: grid; gap: 8px; }
 .reg-kit-item { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 13px; border: 1px solid #e7dddb; border-radius: 6px; }
@@ -957,6 +1142,9 @@ onMounted(async () => {
 .reg-missing-box { padding: 10px 12px; border-radius: 4px; background: #fff7e6; border: 1px solid #f5d89e; display: grid; gap: 6px; font-size: 12px; color: #92400e; }
 .reg-missing-links { display: flex; flex-wrap: wrap; gap: 6px; }
 .reg-missing-links button { border: 1px solid #e8c27b; border-radius: 4px; background: #ffffff; color: #92400e; padding: 3px 9px; font: inherit; font-size: 11.5px; font-weight: 700; cursor: pointer; }
+.reg-step:disabled { opacity: 0.45; cursor: not-allowed; }
+.reg-info-box.is-upcoming { background: #fef9ec; border-color: #f3dc9c; color: #854d0e; font-weight: 600; }
+.reg-info-box.is-closed { background: #f5f1f2; border-color: #e4dad8; color: #675a5c; font-weight: 600; }
 .reg-alert-error { margin: 0; padding: 8px 12px; border-radius: 4px; background: #fce9ed; color: #921b2e; font-size: 12px; }
 .reg-alert-success { margin: 0; padding: 8px 12px; border-radius: 4px; background: #eaf7ee; color: #166534; font-size: 12px; font-weight: 600; }
 
@@ -992,6 +1180,14 @@ onMounted(async () => {
 .reg-btn-primary { border: 1px solid #c22133; background: #c22133; color: #ffffff; }
 .reg-btn-primary:hover:not(:disabled) { background: #a4192a; }
 .reg-btn-primary:disabled { opacity: 0.48; cursor: not-allowed; }
+.reg-btn-primary.reg-btn-countdown:disabled {
+  opacity: 1;
+  gap: 7px;
+  background: #2b1017;
+  border-color: #2b1017;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
 .reg-btn-outline { border: 1px solid #dfd5d3; background: #ffffff; color: #271b1d; }
 .reg-btn-outline:hover { background: #fbecef; border-color: #ebc2c9; color: #c22133; }
 .reg-btn-back { border: 0; padding-inline: 0; background: transparent; color: #6f5f62; }

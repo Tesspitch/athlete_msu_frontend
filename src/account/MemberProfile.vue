@@ -321,12 +321,20 @@ const payQrSrc = computed(() =>
     : '',
 )
 
-function canPayLaterItem(item) {
+function isUnpaidPending(item) {
   return (
     item.registrationStatus === 'PENDING_PAYMENT' &&
     Number(item.amount ?? item.price ?? 0) > 0 &&
     (!item.paymentStatus || ['PENDING', 'REJECTED'].includes(item.paymentStatus))
   )
+}
+
+function canPayLaterItem(item) {
+  return isUnpaidPending(item) && (!item.registrationState || item.registrationState === 'OPEN')
+}
+
+function isPayWindowClosed(item) {
+  return isUnpaidPending(item) && item.registrationState && item.registrationState !== 'OPEN'
 }
 
 async function openPayModal(item) {
@@ -388,10 +396,15 @@ async function submitPayLater() {
     if (!res.ok) {
       const msg = result.message || 'ส่งสลิปไม่สำเร็จ กรุณาลองใหม่อีกครั้ง'
       payError.value = msg
+      const errorTitles = {
+        REGISTRATION_NOT_OPEN: 'ยังไม่เปิดรับสมัคร',
+        REGISTRATION_CLOSED: 'หมดเขตชำระเงิน',
+        DUPLICATE_SLIP: 'สลิปซ้ำ',
+      }
       resultModal.value = {
         open: true,
         tone: 'error',
-        title: res.status === 409 ? 'สลิปซ้ำ' : 'ไม่ผ่านการตรวจสอบ',
+        title: errorTitles[result.code] || (res.status === 409 ? 'ไม่สามารถชำระเงินได้' : 'ไม่ผ่านการตรวจสอบ'),
         message: msg,
         bibNumber: '',
       }
@@ -434,7 +447,7 @@ onMounted(loadAll)
         </a>
         <div class="profile-topbar-actions">
           <a :href="baseUrl" class="profile-nav-link">กลับหน้าหลัก</a>
-          <a v-if="profile.isAdmin" :href="baseUrl + 'admin/'" class="profile-nav-link is-accent">หน้าผู้ดูแลระบบ</a>
+          <a v-if="profile.isAdmin || profile.canManageEvents || profile.roleName === 'MEMBER'" :href="baseUrl + 'admin/'" class="profile-nav-link is-accent">{{ profile.isAdmin ? 'หน้าผู้ดูแลระบบ' : 'จัดการกิจกรรม / บัญชีรับเงิน' }}</a>
           <button type="button" class="profile-logout-btn" @click="emit('sign-out')">ออกจากระบบ</button>
         </div>
       </div>
@@ -516,6 +529,9 @@ onMounted(loadAll)
                   >
                     ชำระเงิน / แนบสลิป
                   </button>
+                  <span v-else-if="isPayWindowClosed(item)" class="profile-pill is-muted">
+                    {{ item.registrationState === 'UPCOMING' ? 'ยังไม่ถึงเวลาเปิดชำระ' : 'หมดเขตชำระเงิน' }}
+                  </span>
                   <span class="regis-detail-hint">ดูรายละเอียด <AppIcon name="chevron-right" :size="14" /></span>
                 </div>
               </div>

@@ -27,7 +27,7 @@ const otherEvents = computed(() => {
     if (statusFilter.value === 'ALL' && !q && item.id === featuredId) return false
     const matchesStatus =
       statusFilter.value === 'ALL' ||
-      (statusFilter.value === 'OPEN' && item.status === 'PUBLISHED') ||
+      (statusFilter.value === 'OPEN' && item.status === 'PUBLISHED' && item.registrationOpen && !allDistancesFull(item)) ||
       (statusFilter.value === 'COMPLETED' && item.status === 'COMPLETED')
     const matchesQuery =
       !q ||
@@ -56,9 +56,25 @@ function regisWindowText(event) {
   return `เปิดรับสมัคร ${start} – ${formatThaiDate(event.registrationEndsAt)}`
 }
 
+function allDistancesFull(event) {
+  return Boolean(event?.distances?.length) && event.distances.every(
+    (d) => d.capacity != null && Number(d.registeredCount || 0) >= Number(d.capacity),
+  )
+}
+
 function statusLabel(event) {
   if (event.status === 'COMPLETED') return 'จบกิจกรรม'
-  return event.registrationOpen ? 'เปิดรับสมัคร' : 'เผยแพร่แล้ว'
+  if (event.registrationState === 'UPCOMING') return 'ยังไม่เปิดรับสมัคร'
+  if (!event.registrationOpen || event.registrationState === 'CLOSED') return 'ปิดรับสมัครแล้ว'
+  if (allDistancesFull(event)) return 'เต็มโควตาแล้ว'
+  return 'เปิดรับสมัคร'
+}
+
+function statusBadgeClass(event) {
+  if (event.status === 'COMPLETED') return 'is-muted'
+  if (event.registrationState === 'UPCOMING') return 'is-amber'
+  if (!event.registrationOpen || event.registrationState === 'CLOSED' || allDistancesFull(event)) return 'is-muted'
+  return 'is-open'
 }
 
 function registerUrl(event) {
@@ -119,7 +135,7 @@ onMounted(() => {
         <nav class="ev-nav" aria-label="เมนูหลัก">
           <a :href="baseUrl">หน้าแรก</a>
           <a :href="baseUrl + 'events/'" aria-current="page">กิจกรรม</a>
-          <a v-if="member?.isAdmin" :href="baseUrl + 'admin/'" class="ev-admin-link">ผู้ดูแล</a>
+          <a v-if="member?.isAdmin || member?.canManageEvents" :href="baseUrl + 'admin/'" class="ev-admin-link">{{ member.isAdmin ? 'ผู้ดูแล' : 'จัดการกิจกรรม' }}</a>
           <a v-if="member" :href="baseUrl + 'account/'" class="ev-member-btn" :title="member.name">{{ member.name }}</a>
           <a v-else :href="loginLink(baseUrl + 'events/')" class="ev-member-btn">เข้าสู่ระบบ <AppIcon name="arrow-up-right" :size="14" /></a>
         </nav>
@@ -146,7 +162,7 @@ onMounted(() => {
           </div>
           <div class="ev-featured-body">
             <div class="ev-badges">
-              <span class="ev-badge" :class="featuredEvent.status === 'COMPLETED' ? 'is-muted' : 'is-open'">{{ statusLabel(featuredEvent) }}</span>
+              <span class="ev-badge" :class="statusBadgeClass(featuredEvent)">{{ statusLabel(featuredEvent) }}</span>
               <span class="ev-badge is-rose">วิ่งถนน</span>
             </div>
             <h2>{{ featuredEvent.title }}</h2>
@@ -191,7 +207,7 @@ onMounted(() => {
                 <img :src="coverSrc(item)" :alt="item.title" loading="lazy" @error="onCoverError" />
               </div>
               <div class="ev-card-body">
-                <span class="ev-badge" :class="item.status === 'COMPLETED' ? 'is-muted' : 'is-open'">{{ statusLabel(item) }}</span>
+                <span class="ev-badge" :class="statusBadgeClass(item)">{{ statusLabel(item) }}</span>
                 <h3>{{ item.title }}</h3>
                 <p class="ev-card-meta">
                   <span>{{ formatThaiDate(item.startsAt) }}</span>
@@ -383,6 +399,7 @@ onMounted(() => {
   font-weight: 700;
 }
 .ev-badge.is-open { background: #e8f8ee; color: #16794a; }
+.ev-badge.is-amber { background: #fef3c7; color: #92400e; }
 .ev-badge.is-rose { background: #fbecef; color: #c22133; }
 .ev-badge.is-muted { background: #f2edee; color: #675a5c; }
 

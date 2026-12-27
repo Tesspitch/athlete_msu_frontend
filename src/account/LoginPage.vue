@@ -19,6 +19,9 @@ const googleErrorMessages = {
 }
 const destination = safeReturn(next)
 const adminDestination = new URL(destination, location.origin).pathname === baseUrl + 'admin/'
+function hasWorkspaceAccess(m) {
+  return Boolean(m?.isAdmin || m?.canManageEvents || m?.roleName === 'MEMBER')
+}
 const defaultLoginConfig = {
   imageUrl: '',
   kicker: 'TRACK & FIELD / MAHASARAKHAM UNIVERSITY',
@@ -76,7 +79,7 @@ onMounted(async () => {
     }
     ready.value = true
     member.value = await currentMember()
-    if (next && (!adminDestination || member.value.isAdmin)) location.replace(destination)
+    if (next && (!adminDestination || hasWorkspaceAccess(member.value))) location.replace(destination)
   } catch (error) { if (error.status !== 401) message.value = error.message }
 })
 watch(mode, renderChallenge, { flush: 'post' })
@@ -93,7 +96,7 @@ async function submit() {
   try {
     member.value = await api('/api/auth/' + mode.value, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: username.value, password: password.value, name: name.value, turnstileToken: challengeToken.value }) })
     password.value = ''
-    if (!adminDestination || member.value.isAdmin) {
+    if (!adminDestination || hasWorkspaceAccess(member.value)) {
       location.replace(destination)
       return
     }
@@ -138,14 +141,13 @@ function startGoogleSignIn() {
     <section class="account-content">
       <a class="account-back" :href="baseUrl"><AppIcon name="arrow-left" :size="15" /> กลับหน้าแรก</a>
       <section class="account-panel" aria-labelledby="member-heading">
-        <p v-if="adminDestination" class="account-eyebrow">ADMIN ACCESS</p>
-        <h1 id="member-heading">{{ member ? (adminDestination ? 'ต้องใช้บัญชีผู้ดูแล' : 'บัญชีของคุณ') : mode ===
+        <p v-if="adminDestination" class="account-eyebrow">WORKSPACE ACCESS</p>
+        <h1 id="member-heading">{{ member ? (adminDestination ? 'ต้องใช้บัญชีผู้จัดงานหรือผู้ดูแล' : 'บัญชีของคุณ') : mode ===
           'login' ? (adminDestination ? 'เข้าสู่ระบบ' : (loginConfig.heading || defaultLoginConfig.heading)) : 'สมัครสมาชิก' }}</h1>
         <p class="account-intro">{{ member ? `ขณะนี้เข้าสู่ระบบในชื่อ ${member.name}` : adminDestination ?
-          'เข้าสู่ระบบด้วยบัญชีผู้ดูแลเพื่อจัดการกิจกรรม' : (mode === 'login' ? (loginConfig.intro || defaultLoginConfig.intro) : 'เข้าสู่บัญชีเพื่อสมัครกิจกรรมวิ่งและดูรายการสมัครของคุณ') }}</p>
+          'เข้าสู่ระบบด้วยบัญชีสมาชิกผู้จัดงาน (MEMBER) หรือผู้ดูแล (ADMIN) เพื่อจัดการกิจกรรม' : (mode === 'login' ? (loginConfig.intro || defaultLoginConfig.intro) : 'เข้าสู่บัญชีเพื่อสมัครกิจกรรมวิ่งและดูรายการสมัครของคุณ') }}</p>
         <p v-if="message" class="account-error" role="alert">{{ message }}</p>
-        <template v-if="member"><a v-if="member.isAdmin" :href="baseUrl + 'admin/'" class="account-button">เปิดหน้า
-            Admin <AppIcon name="arrow-right" :size="15" /></a><button class="account-secondary-button" type="button"
+        <template v-if="member"><a v-if="hasWorkspaceAccess(member)" :href="baseUrl + 'admin/'" class="account-button">{{ member.isAdmin ? 'เปิดหน้า Admin' : 'เปิดหน้าจัดการกิจกรรม' }} <AppIcon name="arrow-right" :size="15" /></a><button class="account-secondary-button" type="button"
             @click="logoutConfirmOpen = true">ออกจากระบบ</button></template>
         <form v-else class="account-form" @submit.prevent="submit">
           <label v-if="mode === 'register'">ชื่อที่แสดง<input v-model="name" autocomplete="name" maxlength="150"
