@@ -1,5 +1,7 @@
 <script setup>
 import EventMapCard from '../components/EventMapCard.vue'
+import ShareEventButtons from '../components/ShareEventButtons.vue'
+import { baseUrl } from '../account/authClient.js'
 
 defineProps({
   event: { type: Object, required: true },
@@ -36,6 +38,13 @@ function thaiDate(value) {
     </dl>
     <div v-if="event.lat != null && event.long != null && event.lat !== '' && event.long !== ''" style="margin-top: 16px;">
       <EventMapCard :lat="event.lat" :long="event.long" :location-name="event.location" />
+    </div>
+    <div v-if="event.status === 'PUBLISHED' || event.status === 'COMPLETED'" style="margin-top: 12px;">
+      <ShareEventButtons
+        :url="`${baseUrl}register/?event=${encodeURIComponent(event.id)}`"
+        :title="event.title"
+        compact
+      />
     </div>
   </section>
 </template>

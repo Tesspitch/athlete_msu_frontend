@@ -209,7 +209,7 @@ onMounted(loadAccounts)
       <div>
         <p class="page-eyebrow">PAYMENT RECIPIENT</p>
         <h1>บัญชีรับเงินค่าสมัคร</h1>
-        <p>เพิ่มและจัดการบัญชีพร้อมเพย์ของคุณ (แต่ละบัญชีจะเห็นเฉพาะรายการที่ตนเองเป็นคนสร้าง)</p>
+        <p>เพิ่มและจัดการบัญชีพร้อมเพย์สำหรับรับชำระค่าสมัครกิจกรรม</p>
       </div>
     </header>
 
@@ -233,7 +233,6 @@ onMounted(loadAccounts)
       <div class="event-list-header">
         <div>
           <h2 id="pp-list-title">บัญชีพร้อมเพย์ของคุณ</h2>
-          <p class="muted">แสดงเฉพาะบัญชีที่สร้างโดยบัญชีผู้ดูแลนี้ (ใช้ตาราง PromptPay_Recipient)</p>
         </div>
       </div>
 

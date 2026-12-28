@@ -486,6 +486,10 @@ onBeforeUnmount(() => request?.abort())
   .he-featured {
     grid-template-columns: 1fr;
   }
+  .he-featured-media {
+    min-height: 0;
+    aspect-ratio: 16 / 9;
+  }
   .he-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

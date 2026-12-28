@@ -583,6 +583,10 @@ onMounted(() => {
 
 @media (max-width: 860px) {
   .ev-featured { grid-template-columns: 1fr; }
+  .ev-featured-media {
+    min-height: 0;
+    aspect-ratio: 16 / 9;
+  }
   .ev-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 

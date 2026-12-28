@@ -12,6 +12,7 @@ import DataPackForm from './DataPackForm.vue'
 import ResultModal from '../components/ResultModal.vue'
 import LeaveConfirmModal from '../components/LeaveConfirmModal.vue'
 import EventMapCard from '../components/EventMapCard.vue'
+import ShareEventButtons from '../components/ShareEventButtons.vue'
 import AppIcon from '../components/AppIcon.vue'
 
 const eventId = new URLSearchParams(location.search).get('event') ?? ''
@@ -763,6 +764,11 @@ onBeforeUnmount(() => {
                 :lat="content.event.lat"
                 :long="content.event.long"
                 :location-name="content.event.location"
+              />
+
+              <ShareEventButtons
+                :url="`${baseUrl}register/?event=${encodeURIComponent(eventId)}`"
+                :title="content.event.title"
               />
 
               <div v-if="!isRegistrationOpen" class="reg-info-box" :class="registrationState === 'UPCOMING' ? 'is-upcoming' : 'is-closed'" role="status">
