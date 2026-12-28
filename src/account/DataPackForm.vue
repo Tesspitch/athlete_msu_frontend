@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { api } from './authClient.js'
 import { calculateAge, matchAgeGroup } from './ageGroup.js'
+import { sanitizeDigits, sanitizeNoDigits, validateDataPackForm } from './validateDataPack.js'
 import SearchableSelect from '../components/SearchableSelect.vue'
 import ThaiDatePicker from '../components/ThaiDatePicker.vue'
 
@@ -201,6 +202,11 @@ watch(() => props.initialData, (pack) => {
 
 async function save() {
   if (saving.value) return false
+  const validationError = validateDataPackForm(form.value)
+  if (validationError) {
+    error.value = validationError
+    return false
+  }
   saving.value = true
   error.value = ''
   try {
@@ -245,10 +251,10 @@ onMounted(async () => {
     <div class="dpf-group">
       <h4>ข้อมูลส่วนตัว</h4>
       <div class="dpf-grid">
-        <label>ชื่อจริง *<input v-model="form.firstname" maxlength="155" placeholder="สมชาย" required></label>
-        <label>นามสกุล *<input v-model="form.lastname" maxlength="155" placeholder="ใจดี" required></label>
-        <label>เลขบัตรประชาชน (13 หลัก) *<input v-model="form.nid" inputmode="numeric" maxlength="13" placeholder="1234567890123" required></label>
-        <label>เบอร์โทรศัพท์ *<input v-model="form.tel" inputmode="tel" maxlength="20" placeholder="0812345678" required></label>
+        <label>ชื่อจริง *<input v-model="form.firstname" maxlength="155" placeholder="สมชาย" required @input="form.firstname = sanitizeNoDigits(form.firstname, 155)"></label>
+        <label>นามสกุล *<input v-model="form.lastname" maxlength="155" placeholder="ใจดี" required @input="form.lastname = sanitizeNoDigits(form.lastname, 155)"></label>
+        <label>เลขบัตรประชาชน (13 หลัก) *<input v-model="form.nid" inputmode="numeric" maxlength="13" pattern="\d{13}" placeholder="1234567890123" required @input="form.nid = sanitizeDigits(form.nid, 13)"></label>
+        <label>เบอร์โทรศัพท์ (10 หลัก) *<input v-model="form.tel" inputmode="numeric" maxlength="10" pattern="0\d{8,9}" placeholder="0812345678" required @input="form.tel = sanitizeDigits(form.tel, 10)"></label>
         <label>วันเกิด *<ThaiDatePicker v-model="form.birthday" placeholder="เลือกวันเกิด" required /></label>
         <label>อายุ (คำนวณอัตโนมัติ)<input :value="calculatedAge" disabled placeholder="เลือกวันเกิดเพื่อคำนวณ"></label>
         <label v-if="hasAgeGroups" class="span-2">รุ่นอายุ (คำนวณอัตโนมัติ)<input :value="calculatedAgeGroup" disabled placeholder="เลือกวันเกิดและเพศเพื่อคำนวณ"></label>
@@ -273,8 +279,8 @@ onMounted(async () => {
     <div class="dpf-group">
       <h4>ผู้ติดต่อฉุกเฉิน (ไม่บังคับ)</h4>
       <div class="dpf-grid dpf-grid-3">
-        <label>ชื่อ-นามสกุล<input v-model="form.emergencyName" maxlength="155" placeholder="ชื่อผู้ติดต่อฉุกเฉิน"></label>
-        <label>เบอร์โทรศัพท์<input v-model="form.emergencyTel" inputmode="tel" maxlength="20" placeholder="0812345678"></label>
+        <label>ชื่อ-นามสกุล<input v-model="form.emergencyName" maxlength="155" placeholder="ชื่อผู้ติดต่อฉุกเฉิน" @input="form.emergencyName = sanitizeNoDigits(form.emergencyName, 155)"></label>
+        <label>เบอร์โทรศัพท์ (10 หลัก)<input v-model="form.emergencyTel" inputmode="numeric" maxlength="10" pattern="0\d{8,9}" placeholder="0812345678" @input="form.emergencyTel = sanitizeDigits(form.emergencyTel, 10)"></label>
         <label>ความสัมพันธ์<input v-model="form.emergencyRelation" maxlength="50" placeholder="เช่น บิดา / มารดา"></label>
       </div>
     </div>

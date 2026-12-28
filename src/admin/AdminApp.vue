@@ -237,43 +237,71 @@ function openRegistrations(event) {
   })
 }
 
+function runWithLeaveGuard(action) {
+  if (hasUnsavedEventEdits()) {
+    promptLeaveEditor(action)
+    return
+  }
+  action()
+}
+
 function selectTrackSection() {
   if (!member.value?.isAdmin) return
-  activeSection.value = 'track'
-  notice.value = ''
-  error.value = ''
-  closeSidebarOnMobile()
+  runWithLeaveGuard(() => {
+    mode.value = 'list'
+    editor.value = null
+    activeSection.value = 'track'
+    notice.value = ''
+    error.value = ''
+    closeSidebarOnMobile()
+  })
 }
 
 function selectMembersSection() {
   if (!member.value?.isAdmin) return
-  activeSection.value = 'members'
-  notice.value = ''
-  error.value = ''
-  closeSidebarOnMobile()
+  runWithLeaveGuard(() => {
+    mode.value = 'list'
+    editor.value = null
+    activeSection.value = 'members'
+    notice.value = ''
+    error.value = ''
+    closeSidebarOnMobile()
+  })
 }
 
 function selectHomeSection() {
   if (!member.value?.isAdmin) return
-  activeSection.value = 'home'
-  notice.value = ''
-  error.value = ''
-  closeSidebarOnMobile()
+  runWithLeaveGuard(() => {
+    mode.value = 'list'
+    editor.value = null
+    activeSection.value = 'home'
+    notice.value = ''
+    error.value = ''
+    closeSidebarOnMobile()
+  })
 }
 
 function selectPromptPaySection() {
-  activeSection.value = 'promptpay'
-  notice.value = ''
-  error.value = ''
-  closeSidebarOnMobile()
+  runWithLeaveGuard(() => {
+    mode.value = 'list'
+    editor.value = null
+    activeSection.value = 'promptpay'
+    notice.value = ''
+    error.value = ''
+    closeSidebarOnMobile()
+  })
 }
 
 function selectAccTypesSection() {
   if (!member.value?.isAdmin) return
-  activeSection.value = 'acctypes'
-  notice.value = ''
-  error.value = ''
-  closeSidebarOnMobile()
+  runWithLeaveGuard(() => {
+    mode.value = 'list'
+    editor.value = null
+    activeSection.value = 'acctypes'
+    notice.value = ''
+    error.value = ''
+    closeSidebarOnMobile()
+  })
 }
 
 function onAccTypesUpdated(nextTypes) {
@@ -419,14 +447,74 @@ async function refreshPromptPayAccounts() {
   } catch {}
 }
 
-function applyOpenEvent(event, nextMode = 'edit') {
+function localDraftKey(event) {
+  if (!event) return ''
+  const owner = member.value?.id ?? 'anon'
+  const existsInServer = events.value.some((item) => item.id === event.id)
+  return existsInServer
+    ? `ath_msu_admin_draft:${owner}:${event.id}`
+    : `ath_msu_admin_draft:${owner}:new`
+}
+
+function saveLocalEventDraft(event) {
+  const key = localDraftKey(event)
+  if (!key) return
+  try {
+    localStorage.setItem(key, JSON.stringify({ event, savedAt: Date.now() }))
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function readLocalEventDraft(key) {
+  if (!key) return null
+  try {
+    const raw = localStorage.getItem(key)
+    if (!raw) return null
+    const parsed = JSON.parse(raw)
+    return parsed?.event && typeof parsed.event === 'object' ? parsed.event : null
+  } catch {
+    return null
+  }
+}
+
+function clearLocalEventDraft(event) {
+  const key = localDraftKey(event)
+  if (!key) return
+  try {
+    localStorage.removeItem(key)
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function openNewEvent() {
+  const owner = member.value?.id ?? 'anon'
+  const savedNew = readLocalEventDraft(`ath_msu_admin_draft:${owner}:new`)
+  if (savedNew) {
+    openEvent(savedNew, 'edit', { restoredDraft: true })
+    return
+  }
+  openEvent(newEvent(), 'edit')
+}
+
+function applyOpenEvent(event, nextMode = 'edit', options = {}) {
   coverError.value = ''
   if (nextMode === 'edit') refreshPromptPayAccounts()
+  let targetEvent = event
+  let restored = Boolean(options.restoredDraft)
+  if (event && nextMode === 'edit' && !restored) {
+    const existingLocal = readLocalEventDraft(localDraftKey(event))
+    if (existingLocal && existingLocal.id === event.id) {
+      targetEvent = existingLocal
+      restored = true
+    }
+  }
   savedDraft = event ? JSON.stringify(event) : ''
-  editor.value = event ? JSON.parse(savedDraft) : null
-  mode.value = event ? nextMode : 'list'
+  editor.value = targetEvent ? JSON.parse(JSON.stringify(targetEvent)) : null
+  mode.value = targetEvent ? nextMode : 'list'
   tab.value = 'general'
-  notice.value = ''
+  notice.value = restored ? 'โหลดฉบับร่างที่บันทึกไว้เรียบร้อยแล้ว' : ''
   error.value = ''
 }
 
@@ -446,6 +534,7 @@ function closeLeaveDialog() {
 }
 
 function confirmLeaveWithoutSave() {
+  clearLocalEventDraft(editor.value)
   const cb = leaveDialog.value.onLeave
   leaveDialog.value = { open: false, onLeave: null, savingDraft: false }
   if (cb) cb()
@@ -453,14 +542,35 @@ function confirmLeaveWithoutSave() {
 
 async function confirmSaveDraftAndLeave() {
   const cb = leaveDialog.value.onLeave
-  leaveDialog.value.savingDraft = true
-  const targetStatus = editor.value?.status === 'DRAFT' ? 'DRAFT' : editor.value?.status
-  const ok = await save(targetStatus)
-  leaveDialog.value.savingDraft = false
-  if (ok) {
+  const current = editor.value ? JSON.parse(JSON.stringify(editor.value)) : null
+  if (!current) {
     leaveDialog.value = { open: false, onLeave: null, savingDraft: false }
     if (cb) cb()
+    return
   }
+
+  // Always allow leaving with a partial draft without requiring all fields
+  const canSaveToServer =
+    current.status === 'DRAFT'
+      ? !validateEvent(current) && Boolean(current.startsAt && current.endsAt && current.registrationStartsAt)
+      : !validateEvent(current)
+
+  if (canSaveToServer) {
+    leaveDialog.value.savingDraft = true
+    const ok = await save(current.status)
+    leaveDialog.value.savingDraft = false
+    if (ok) {
+      leaveDialog.value = { open: false, onLeave: null, savingDraft: false }
+      if (cb) cb()
+      return
+    }
+  }
+
+  // Fallback: save partial draft locally so user is never blocked when leaving
+  saveLocalEventDraft(current)
+  leaveDialog.value = { open: false, onLeave: null, savingDraft: false }
+  if (cb) cb()
+  notice.value = 'บันทึกฉบับร่างไว้เรียบร้อยแล้ว (สามารถกลับมาทำต่อได้)'
 }
 
 function onAdminBeforeUnload(e) {
@@ -484,13 +594,13 @@ function onAdminLinkClick(e) {
   })
 }
 
-function openEvent(event, nextMode = 'edit') {
+function openEvent(event, nextMode = 'edit', options = {}) {
   if (saving.value) return
   if (hasUnsavedEventEdits()) {
-    promptLeaveEditor(() => applyOpenEvent(event, nextMode))
+    promptLeaveEditor(() => applyOpenEvent(event, nextMode, options))
     return
   }
-  applyOpenEvent(event, nextMode)
+  applyOpenEvent(event, nextMode, options)
 }
 
 async function openPublication(event) {
@@ -521,6 +631,8 @@ async function save(nextStatus = editor.value.status) {
   saving.value = true
   try {
     const result = await saveDatabaseEvent(saved, creating)
+    clearLocalEventDraft(saved)
+    clearLocalEventDraft(result)
     const nextEvents = creating
       ? [result, ...events.value]
       : events.value.map((event) => event.id === result.id ? result : event)
@@ -763,7 +875,7 @@ function requireSignIn() {
               <p v-else-if="editor && mode === 'edit'">ตั้งค่าการรับสมัครและข้อมูลที่นักวิ่งควรรู้ก่อนลงทะเบียน</p>
               <p v-else-if="!editor">สร้างและติดตามเปิดรับสมัครกิจกรรมวิ่งของชมรม</p>
             </div>
-            <button v-if="!editor" class="primary-button create-event-btn" type="button" :disabled="loading || !catalog" @click="openEvent(newEvent())">+ สร้างกิจกรรม</button>
+            <button v-if="!editor" class="primary-button create-event-btn" type="button" :disabled="loading || !catalog" @click="openNewEvent">+ สร้างกิจกรรม</button>
             <div v-else-if="mode === 'edit'" class="setup-header-actions">
               <template v-if="editor.status === 'DRAFT'">
                 <button type="button" class="secondary-button setup-draft-btn" :disabled="saving" @click="save('DRAFT')">
