@@ -1423,21 +1423,23 @@ onBeforeUnmount(() => {
     <div class="wrap">
       <div class="diorama-head">
         <div>
-          <p class="eyebrow">INTERACTIVE TRACK / MSU STADIUM</p>
-          <h2 id="diorama-title">สนามซ้อมจำลอง ชมรมกรีฑา มมส.</h2>
-          <p class="diorama-sub">ลากเพื่อหมุนดูรอบสนาม คลิกที่นักวิ่งเพื่อเร่งสปีด หรือกดปุ่มด้านล่างเพื่อส่งเสียงเชียร์</p>
+          <p class="eyebrow">RUN &amp; PLAY</p>
+          <h2 id="diorama-title">วิ่งไปด้วยกัน</h2>
+          <p class="diorama-sub">ลากเพื่อหมุนมุมมอง คลิกที่นักวิ่งเพื่อเร่งสปีด หรือกดปุ่มด้านล่างเพื่อส่งเสียงเชียร์</p>
         </div>
         <div v-if="cheerCount > 0" class="diorama-stat" aria-live="polite">
           <span>แรงเชียร์</span>
           <strong>{{ cheerCount }}</strong>
         </div>
       </div>
+    </div>
 
+    <div class="diorama-frame-wrap">
       <div class="diorama-stage" :class="'is-' + mood">
         <div ref="mountEl" class="diorama-canvas-wrap"></div>
 
         <div v-if="loadState === 'idle' || loadState === 'loading'" class="diorama-overlay" role="status">
-          <span>กำลังสร้างสนามจำลอง 3 มิติ…</span>
+          <span>กำลังโหลดฉาก 3 มิติ…</span>
         </div>
         <div v-else-if="loadState === 'error'" class="diorama-overlay" role="alert">
           <span>อุปกรณ์นี้ไม่รองรับการแสดงผล 3 มิติ (WebGL)</span>
@@ -1461,7 +1463,7 @@ onBeforeUnmount(() => {
             </button>
           </div>
 
-          <div class="diorama-dock" role="toolbar" aria-label="ควบคุมสนามซ้อมจำลอง">
+          <div class="diorama-dock" role="toolbar" aria-label="ควบคุมฉาก 3 มิติ">
             <button type="button" class="dock-btn is-primary" :aria-pressed="paused" @click="togglePause">
               <svg v-if="paused" width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4.5 2.5 13 8l-8.5 5.5z" /></svg>
               <svg v-else width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3.5 3h3v10h-3zm6 0h3v10h-3z" /></svg>
@@ -1531,16 +1533,21 @@ onBeforeUnmount(() => {
   font-variant-numeric: tabular-nums;
 }
 
+.diorama-frame-wrap {
+  width: min(1440px, calc(100% - 32px));
+  margin: 0 auto;
+}
+
 .diorama-stage {
   position: relative;
   width: 100%;
-  height: clamp(360px, 50vw, 540px);
-  min-height: 360px;
-  border-radius: 8px;
+  height: clamp(480px, 70vh, 740px);
+  min-height: 460px;
+  border-radius: 10px;
   overflow: hidden;
   border: 1px solid #e6dadc;
   background: #f4eaec;
-  box-shadow: 0 14px 36px rgba(35, 15, 21, 0.08);
+  box-shadow: 0 18px 44px rgba(35, 15, 21, 0.1);
   transition: background-color 300ms ease, border-color 300ms ease;
 }
 
@@ -1692,8 +1699,12 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 600px) {
+  .diorama-frame-wrap {
+    width: calc(100% - 20px);
+  }
   .diorama-stage {
-    height: 370px;
+    height: 430px;
+    min-height: 420px;
   }
   .diorama-hint {
     font-size: 10.5px;

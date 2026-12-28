@@ -6,7 +6,7 @@ import AppIcon from './AppIcon.vue'
 
 const props = defineProps({ section: { type: Object, required: true } })
 
-const endpoint = import.meta.env.VITE_EVENTS_API_URL?.trim() ?? apiUrl('/api/v1/events')
+const endpoint = apiUrl(import.meta.env.VITE_EVENTS_API_URL?.trim() || '/api/v1/events')
 const fallbackCover = baseUrl + 'mock/images/banner-track.jpg'
 const events = ref([])
 const status = ref('loading')
