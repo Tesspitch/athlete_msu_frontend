@@ -10,6 +10,7 @@ import { savePromptPayQrImage } from '../utils/savePromptPayQr.js'
 import { calculateAge, matchAgeGroup } from './ageGroup.js'
 import DataPackForm from './DataPackForm.vue'
 import ResultModal from '../components/ResultModal.vue'
+import LeaveConfirmModal from '../components/LeaveConfirmModal.vue'
 import AppIcon from '../components/AppIcon.vue'
 
 const eventId = new URLSearchParams(location.search).get('event') ?? ''
@@ -43,6 +44,135 @@ const selectedSizes = ref({})
 const acceptedTerms = ref(false)
 const slipFile = ref(null)
 const slipError = ref('')
+
+const draftStorageKey = eventId ? `ath_msu_reg_draft_${eventId}` : ''
+const leaveModalOpen = ref(false)
+const pendingLeaveHref = ref('')
+
+const hasRegistrationInput = computed(() => {
+  if (submitSuccess.value) return false
+  return Boolean(
+    selectedDistanceId.value ||
+    selectedProfileId.value ||
+    Object.values(selectedSizes.value || {}).some(Boolean) ||
+    acceptedTerms.value ||
+    slipFile.value ||
+    editPackFormRef.value?.isDirty ||
+    currentStep.value >= 2,
+  )
+})
+
+function saveRegistrationDraft() {
+  if (!draftStorageKey) return
+  try {
+    localStorage.setItem(
+      draftStorageKey,
+      JSON.stringify({
+        selectedDistanceId: selectedDistanceId.value,
+        selectedProfileId: selectedProfileId.value,
+        selectedSizes: selectedSizes.value,
+        acceptedTerms: acceptedTerms.value,
+        currentStep: currentStep.value,
+        visitedSteps: [...visitedSteps.value],
+        savedAt: Date.now(),
+      }),
+    )
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function clearRegistrationDraft() {
+  if (!draftStorageKey) return
+  try {
+    localStorage.removeItem(draftStorageKey)
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function restoreRegistrationDraft() {
+  if (!draftStorageKey || !content.value || !member.value || !isRegistrationOpen.value) return
+  try {
+    const raw = localStorage.getItem(draftStorageKey)
+    if (!raw) return
+    const draft = JSON.parse(raw)
+    if (!draft || typeof draft !== 'object') return
+
+    const validDist = content.value.distances?.find(
+      (d) => String(d.id) === String(draft.selectedDistanceId) && d.available,
+    )
+    if (validDist) {
+      selectedDistanceId.value = validDist.id
+      const restoredSizes = {}
+      for (const acc of validDist.accessories || []) {
+        const chosen = draft.selectedSizes?.[acc.id]
+        restoredSizes[acc.id] = chosen && acc.sizes.includes(chosen) ? chosen : ''
+      }
+      selectedSizes.value = restoredSizes
+    }
+
+    const validProfile = content.value.profiles?.find(
+      (p) => String(p.id) === String(draft.selectedProfileId),
+    )
+    if (validProfile) selectedProfileId.value = validProfile.id
+
+    if (typeof draft.acceptedTerms === 'boolean') acceptedTerms.value = draft.acceptedTerms
+    if (Array.isArray(draft.visitedSteps) && draft.visitedSteps.length) {
+      visitedSteps.value = new Set(draft.visitedSteps.filter((n) => n >= 1 && n <= 6))
+    }
+    const maxStep = validDist ? (validProfile ? 5 : 3) : 2
+    if (Number.isInteger(draft.currentStep) && draft.currentStep >= 2) {
+      currentStep.value = Math.min(draft.currentStep, maxStep)
+      visitedSteps.value.add(currentStep.value)
+    }
+    profileNotice.value = 'โหลดข้อมูลฉบับร่างที่บันทึกไว้เรียบร้อยแล้ว'
+  } catch {
+    clearRegistrationDraft()
+  }
+}
+
+function onBeforeUnload(event) {
+  if (!hasRegistrationInput.value) return
+  event.preventDefault()
+  event.returnValue = ''
+}
+
+function onDocumentLinkClick(event) {
+  if (!hasRegistrationInput.value || leaveModalOpen.value) return
+  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+  const anchor = event.target?.closest?.('a[href]')
+  if (!anchor) return
+  if (anchor.target === '_blank' || anchor.hasAttribute('download')) return
+  const rawHref = anchor.getAttribute('href') || ''
+  if (!rawHref || rawHref.startsWith('#') || rawHref.startsWith('javascript:')) return
+  event.preventDefault()
+  pendingLeaveHref.value = anchor.href
+  leaveModalOpen.value = true
+}
+
+function stayOnPage() {
+  leaveModalOpen.value = false
+  pendingLeaveHref.value = ''
+}
+
+function discardAndLeave() {
+  clearRegistrationDraft()
+  const target = pendingLeaveHref.value
+  leaveModalOpen.value = false
+  pendingLeaveHref.value = ''
+  window.removeEventListener('beforeunload', onBeforeUnload)
+  if (target) location.href = target
+}
+
+function saveDraftAndLeave() {
+  saveRegistrationDraft()
+  const target = pendingLeaveHref.value
+  leaveModalOpen.value = false
+  pendingLeaveHref.value = ''
+  window.removeEventListener('beforeunload', onBeforeUnload)
+  if (target) location.href = target
+}
 const showNewProfileForm = ref(false)
 const profileNotice = ref('')
 const fullDataPacks = ref([])
@@ -426,6 +556,7 @@ async function handleSubmit(payLater = false) {
       return
     }
     submitSuccess.value = true
+    clearRegistrationDraft()
     submitNotice.value = result.message || 'ส่งใบสมัครเรียบร้อยแล้ว'
     const isConfirmed = result.registrationStatus === 'CONFIRMED'
     resultModal.value = {
@@ -493,12 +624,17 @@ onMounted(async () => {
       return
     }
     content.value = await api('/api/v1/events/' + encodeURIComponent(eventId) + '/registration')
-    if (member.value) loadFullDataPacks()
+    if (member.value) {
+      loadFullDataPacks()
+      restoreRegistrationDraft()
+    }
   } catch (error) {
     message.value = error.message
   } finally {
     loading.value = false
   }
+  window.addEventListener('beforeunload', onBeforeUnload)
+  document.addEventListener('click', onDocumentLinkClick, true)
 })
 
 onBeforeUnmount(() => {
@@ -506,6 +642,8 @@ onBeforeUnmount(() => {
     window.clearInterval(countdownTimer)
     countdownTimer = null
   }
+  window.removeEventListener('beforeunload', onBeforeUnload)
+  document.removeEventListener('click', onDocumentLinkClick, true)
 })
 </script>
 
@@ -972,6 +1110,14 @@ onBeforeUnmount(() => {
         <span>ติดต่อผู้จัด: เพจชมรมกรีฑา มมส.</span>
       </div>
     </footer>
+    <LeaveConfirmModal
+      :open="leaveModalOpen"
+      title="ต้องการออกจากหน้าสมัครหรือไม่?"
+      message="คุณมีข้อมูลการสมัครที่กรอกไว้แต่ยังไม่ได้ส่ง สามารถบันทึกเป็นฉบับร่างไว้กลับมาทำต่อ หรือออกจากหน้านี้ได้"
+      @stay="stayOnPage"
+      @leave="discardAndLeave"
+      @save-draft="saveDraftAndLeave"
+    />
     <ResultModal
       :open="resultModal.open"
       :tone="resultModal.tone"

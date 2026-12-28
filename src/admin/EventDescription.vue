@@ -1,6 +1,7 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
 import { EditorContent, useEditor } from '@tiptap/vue-3'
+import { NodeSelection } from '@tiptap/pm/state'
 import StarterKit from '@tiptap/starter-kit'
 import Image from '@tiptap/extension-image'
 import { apiCredentials, apiUrl } from '../config/api.js'
@@ -61,29 +62,83 @@ function normalizeMediaUrls(node) {
   return node
 }
 
+const isImageSelected = ref(false)
+const selectedImageWidth = ref(100)
+const selectedImagePos = ref(null)
+
+function syncImageSelection(ed) {
+  if (!ed) {
+    isImageSelected.value = false
+    selectedImagePos.value = null
+    return
+  }
+  const { selection } = ed.state
+  if (selection instanceof NodeSelection && selection.node?.type?.name === 'image') {
+    isImageSelected.value = true
+    selectedImagePos.value = selection.from
+    selectedImageWidth.value = clampWidth(selection.node.attrs?.width ?? 100)
+    return
+  }
+  if (ed.isActive('image')) {
+    isImageSelected.value = true
+    selectedImagePos.value = selection.from
+    selectedImageWidth.value = clampWidth(ed.getAttributes('image')?.width ?? 100)
+    return
+  }
+  isImageSelected.value = false
+  selectedImagePos.value = null
+}
+
 const editor = useEditor({
   extensions: [StarterKit.configure({ link: false }), EventImage.configure({ allowBase64: false })],
   content: normalizeMediaUrls(description.value),
   editable: !props.readOnly,
-  editorProps: { attributes: { 'aria-label': 'เนื้อหารายละเอียดกิจกรรม' } },
-  onUpdate: ({ editor }) => { description.value = editor.getJSON() },
-})
-
-const isImageSelected = computed(() => Boolean(editor.value?.isActive('image')))
-const selectedImageWidth = computed(() => {
-  if (!editor.value?.isActive('image')) return 100
-  return clampWidth(editor.value.getAttributes('image')?.width ?? 100)
+  editorProps: {
+    attributes: { 'aria-label': 'เนื้อหารายละเอียดกิจกรรม' },
+    handleClickOn(view, pos, node, nodePos) {
+      if (node.type?.name === 'image') {
+        const tr = view.state.tr.setSelection(NodeSelection.create(view.state.doc, nodePos))
+        view.dispatch(tr)
+        return true
+      }
+      return false
+    },
+  },
+  onCreate: ({ editor: ed }) => syncImageSelection(ed),
+  onSelectionUpdate: ({ editor: ed }) => syncImageSelection(ed),
+  onTransaction: ({ editor: ed }) => syncImageSelection(ed),
+  onUpdate: ({ editor: ed }) => {
+    description.value = ed.getJSON()
+    syncImageSelection(ed)
+  },
 })
 
 function setImageWidth(width) {
-  if (!editor.value?.isActive('image')) return
+  const ed = editor.value
+  if (!ed || selectedImagePos.value == null) return
   const clamped = clampWidth(width)
-  editor.value.chain().focus().updateAttributes('image', { width: clamped }).run()
+  selectedImageWidth.value = clamped
+  const { doc } = ed.state
+  const pos = selectedImagePos.value
+  const node = doc.nodeAt(pos)
+  if (!node || node.type.name !== 'image') return
+  const tr = ed.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, width: clamped })
+  tr.setSelection(NodeSelection.create(tr.doc, pos))
+  ed.view.dispatch(tr)
+  description.value = ed.getJSON()
 }
 
 function removeSelectedImage() {
-  if (!editor.value?.isActive('image')) return
-  editor.value.chain().focus().deleteSelection().run()
+  const ed = editor.value
+  if (!ed || selectedImagePos.value == null) return
+  const pos = selectedImagePos.value
+  const node = ed.state.doc.nodeAt(pos)
+  if (!node || node.type.name !== 'image') return
+  const tr = ed.state.tr.delete(pos, pos + node.nodeSize)
+  ed.view.dispatch(tr)
+  isImageSelected.value = false
+  selectedImagePos.value = null
+  description.value = ed.getJSON()
 }
 
 async function uploadImage(event) {

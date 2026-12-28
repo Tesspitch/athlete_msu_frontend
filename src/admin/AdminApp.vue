@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import EventDescription from './EventDescription.vue'
 import EventDistances from './EventDistances.vue'
 import EventRegistrations from './EventRegistrations.vue'
@@ -9,6 +9,7 @@ import AdminHomeEditor from './AdminHomeEditor.vue'
 import AdminPromptPay from './AdminPromptPay.vue'
 import AdminAccTypes from './AdminAccTypes.vue'
 import ConfirmModal from '../components/ConfirmModal.vue'
+import LeaveConfirmModal from '../components/LeaveConfirmModal.vue'
 import ResultModal from '../components/ResultModal.vue'
 import ImageCropModal from '../components/ImageCropModal.vue'
 import ThaiDatePicker from '../components/ThaiDatePicker.vue'
@@ -99,6 +100,13 @@ onMounted(async () => {
   } finally {
     loading.value = false
   }
+  window.addEventListener('beforeunload', onAdminBeforeUnload)
+  document.addEventListener('click', onAdminLinkClick, true)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('beforeunload', onAdminBeforeUnload)
+  document.removeEventListener('click', onAdminLinkClick, true)
 })
 
 async function performSignOut() {
@@ -422,16 +430,64 @@ function applyOpenEvent(event, nextMode = 'edit') {
   error.value = ''
 }
 
+const leaveDialog = ref({ open: false, onLeave: null, savingDraft: false })
+
+function hasUnsavedEventEdits() {
+  return mode.value === 'edit' && editor.value && savedDraft !== JSON.stringify(editor.value)
+}
+
+function promptLeaveEditor(onLeave) {
+  leaveDialog.value = { open: true, onLeave, savingDraft: false }
+}
+
+function closeLeaveDialog() {
+  if (leaveDialog.value.savingDraft) return
+  leaveDialog.value = { open: false, onLeave: null, savingDraft: false }
+}
+
+function confirmLeaveWithoutSave() {
+  const cb = leaveDialog.value.onLeave
+  leaveDialog.value = { open: false, onLeave: null, savingDraft: false }
+  if (cb) cb()
+}
+
+async function confirmSaveDraftAndLeave() {
+  const cb = leaveDialog.value.onLeave
+  leaveDialog.value.savingDraft = true
+  const targetStatus = editor.value?.status === 'DRAFT' ? 'DRAFT' : editor.value?.status
+  const ok = await save(targetStatus)
+  leaveDialog.value.savingDraft = false
+  if (ok) {
+    leaveDialog.value = { open: false, onLeave: null, savingDraft: false }
+    if (cb) cb()
+  }
+}
+
+function onAdminBeforeUnload(e) {
+  if (!hasUnsavedEventEdits()) return
+  e.preventDefault()
+  e.returnValue = ''
+}
+
+function onAdminLinkClick(e) {
+  if (!hasUnsavedEventEdits() || leaveDialog.value.open) return
+  if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+  const anchor = e.target?.closest?.('a[href]')
+  if (!anchor || anchor.target === '_blank' || anchor.hasAttribute('download')) return
+  const rawHref = anchor.getAttribute('href') || ''
+  if (!rawHref || rawHref.startsWith('#') || rawHref.startsWith('javascript:')) return
+  e.preventDefault()
+  const dest = anchor.href
+  promptLeaveEditor(() => {
+    window.removeEventListener('beforeunload', onAdminBeforeUnload)
+    location.href = dest
+  })
+}
+
 function openEvent(event, nextMode = 'edit') {
   if (saving.value) return
-  if (mode.value === 'edit' && savedDraft !== JSON.stringify(editor.value)) {
-    askConfirm({
-      title: 'ทิ้งการแก้ไขที่ยังไม่บันทึก?',
-      message: 'ข้อมูลที่คุณแก้ไขไว้จะหายไปหากออกจากหน้านี้ตอนนี้',
-      confirmText: 'ออกจากหน้านี้',
-      tone: 'danger',
-      onConfirm: () => applyOpenEvent(event, nextMode),
-    })
+  if (hasUnsavedEventEdits()) {
+    promptLeaveEditor(() => applyOpenEvent(event, nextMode))
     return
   }
   applyOpenEvent(event, nextMode)
@@ -453,7 +509,7 @@ async function save(nextStatus = editor.value.status) {
   error.value = validateEvent(saved)
   if (error.value) {
     showResult('error', 'ข้อมูลยังไม่ครบถ้วน', error.value)
-    return
+    return false
   }
 
   const statusChanged = saved.status !== editor.value.status
@@ -474,11 +530,13 @@ async function save(nextStatus = editor.value.status) {
     const msg = statusChanged ? `เปลี่ยนสถานะเป็น “${eventStatusLabel(saved)}” แล้ว` : 'บันทึกกิจกรรมแล้ว'
     notice.value = msg
     showResult('success', 'บันทึกสำเร็จ', msg)
+    return true
   } catch (failure) {
     if (failure.status === 401) location.replace(signInUrl)
     error.value = failure.message
     showResult('error', 'บันทึกไม่สำเร็จ', failure.message)
     nextTick(() => errorNotice.value?.focus())
+    return false
   } finally {
     saving.value = false
   }
@@ -1080,6 +1138,16 @@ function requireSignIn() {
       <a :href="homeUrl" class="back-link">กลับหน้าเว็บไซต์</a>
     </template>
   </main>
+  <LeaveConfirmModal
+    :open="leaveDialog.open"
+    :saving-draft="leaveDialog.savingDraft"
+    :save-draft-text="editor?.status === 'DRAFT' ? 'บันทึกฉบับร่าง' : 'บันทึกการแก้ไข'"
+    title="ต้องการออกจากหน้าแก้ไขหรือไม่?"
+    message="คุณมีข้อมูลกิจกรรมที่แก้ไขไว้แต่ยังไม่ได้บันทึก เลือกบันทึกไว้ก่อน ไม่ หรือออกจากหน้านี้ได้"
+    @stay="closeLeaveDialog"
+    @leave="confirmLeaveWithoutSave"
+    @save-draft="confirmSaveDraftAndLeave"
+  />
   <ConfirmModal
     :open="confirmDialog.open"
     :title="confirmDialog.title"
