@@ -287,9 +287,13 @@ const previewTotalQuota = computed(() => {
   return `รับรวม ${total} คน`
 })
 
+const hasPaidDistance = computed(() =>
+  Boolean(editor.value?.distances?.some((d) => Number(d.price) > 0)),
+)
+
 const setupChecklist = computed(() => {
   if (!editor.value) return []
-  return [
+  const items = [
     {
       key: 'basic',
       label: 'วันจัดงานและสถานที่',
@@ -311,6 +315,14 @@ const setupChecklist = computed(() => {
       done: Boolean(editor.value.registrationStartsAt),
     },
   ]
+  if (hasPaidDistance.value) {
+    items.push({
+      key: 'promptpay',
+      label: 'บัญชีพร้อมเพย์ที่เปิดใช้งาน',
+      done: editor.value.promptpayRecipientId != null && editor.value.promptpayRecipientId !== '',
+    })
+  }
+  return items
 })
 
 function uploadCoverImage(event) {
@@ -863,7 +875,11 @@ function requireSignIn() {
                   <label><span>เปิดรับสมัคร <span class="required-mark" aria-hidden="true">*</span></span><input v-model="editor.registrationStartsAt" type="datetime-local" required></label>
                   <label><span>ปิดรับสมัคร <span class="optional-label">(ไม่บังคับ)</span></span><input v-model="editor.registrationEndsAt" type="datetime-local"></label>
                   <label class="span-all">
-                    <span>บัญชีรับเงินค่าสมัคร (PromptPay) <span class="optional-label">(แสดงเฉพาะบัญชีที่คุณเป็นผู้สร้าง)</span></span>
+                    <span>
+                      บัญชีรับเงินค่าสมัคร (PromptPay)
+                      <span v-if="hasPaidDistance" class="required-mark" aria-hidden="true">*</span>
+                      <span v-else class="optional-label">(ไม่บังคับสำหรับงานฟรี)</span>
+                    </span>
                     <select v-model="editor.promptpayRecipientId">
                       <option :value="null">ยังไม่ระบุบัญชีรับเงิน</option>
                       <option

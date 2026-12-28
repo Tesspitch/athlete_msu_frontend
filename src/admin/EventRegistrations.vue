@@ -217,6 +217,10 @@ async function performDecision() {
           <div v-if="reviewed.accessoriesSummary"><dt>เสื้อ / ของที่ระลึก</dt><dd>{{ reviewed.accessoriesSummary }}</dd></div>
           <div><dt>ยอดที่ต้องชำระ</dt><dd>{{ reviewed.amount }} บาท</dd></div>
           <div><dt>การชำระเงิน</dt><dd>{{ paymentLabels[reviewed.paymentStatus] || reviewed.paymentStatus }}</dd></div>
+          <div v-if="reviewed.recipientName || reviewed.recipientMasked" class="span-all">
+            <dt>บัญชีรับเงินของงาน</dt>
+            <dd>{{ reviewed.recipientName || 'พร้อมเพย์' }}<span v-if="reviewed.recipientMasked" class="muted"> ({{ reviewed.recipientMasked }})</span></dd>
+          </div>
           <div v-if="reviewed.slipUploadedAt" class="span-all"><dt>เวลาที่ส่งสลิป (เวลาไทย)</dt><dd>{{ slipDateFormat.format(new Date(reviewed.slipUploadedAt)) }}</dd></div>
         </dl>
         <a v-if="imageState === 'ready' && slipBlobUrl" class="back-link" :href="slipBlobUrl" target="_blank" rel="noopener noreferrer">เปิดรูปขนาดเต็ม <AppIcon name="arrow-up-right" :size="14" /></a>

@@ -39,6 +39,14 @@ export function validateEvent(event) {
     !event.registrationStartsAt || !event.distances.length
   )) return 'ระบุสถานที่ วันเริ่มและวันสิ้นสุดงาน วันเปิดสมัคร และอย่างน้อยหนึ่งระยะก่อนเปลี่ยนเป็นเผยแพร่'
 
+  if (
+    event.status === 'PUBLISHED' &&
+    event.distances.some((d) => Number(d.price) > 0) &&
+    (event.promptpayRecipientId == null || event.promptpayRecipientId === '')
+  ) {
+    return 'กิจกรรมที่มีค่าสมัครมากกว่า 0 บาท ต้องเลือกบัญชีพร้อมเพย์ที่เปิดใช้งานก่อนเผยแพร่'
+  }
+
   for (const distance of event.distances) {
     if (!distance.name.trim()) return 'กรอกชื่อระยะหรือประเภทกิจกรรมให้ครบ'
     if (!/^\d{1,8}(?:\.\d{1,2})?$/.test(distance.price)) return 'ระบุค่าสมัครเป็นบาท ทศนิยมไม่เกิน 2 ตำแหน่ง'
