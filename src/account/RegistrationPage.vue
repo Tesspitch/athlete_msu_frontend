@@ -246,7 +246,9 @@ function formatThaiDateTime(value) {
   if (!value) return 'ยังไม่กำหนด'
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return value
-  return `${formatThaiDate(value)} · ${value.slice(11, 16)} น.`
+  const time = value.slice(11, 16)
+  if (!time || time === '00:00') return formatThaiDate(value)
+  return `${formatThaiDate(value)} · ${time} น.`
 }
 
 function calcAge(birthday) {
@@ -666,7 +668,7 @@ onBeforeUnmount(() => {
 
               <div class="reg-card-footer">
                 <button type="button" class="reg-btn-back" @click="goStep(1)"><AppIcon name="arrow-left" :size="15" /> รายละเอียดงาน</button>
-                <button type="button" class="reg-btn-primary" @click="goStep(3)">
+                <button type="button" class="reg-btn-primary" :disabled="!stepCompletion[2]" @click="goStep(3)">
                   {{ member ? 'ไปเลือกผู้สมัคร' : 'เข้าสู่ระบบเพื่อเลือกผู้สมัคร' }} <AppIcon name="arrow-right" :size="15" />
                 </button>
               </div>
@@ -793,7 +795,7 @@ onBeforeUnmount(() => {
 
               <div class="reg-card-footer">
                 <button type="button" class="reg-btn-back" @click="goStep(3)"><AppIcon name="arrow-left" :size="15" /> เลือกผู้สมัคร</button>
-                <button type="button" class="reg-btn-primary" @click="goStep(5)">ไปตรวจทาน <AppIcon name="arrow-right" :size="15" /></button>
+                <button type="button" class="reg-btn-primary" :disabled="!stepCompletion[4]" @click="goStep(5)">ไปตรวจทาน <AppIcon name="arrow-right" :size="15" /></button>
               </div>
             </template>
 
@@ -844,7 +846,7 @@ onBeforeUnmount(() => {
 
               <div class="reg-card-footer">
                 <button type="button" class="reg-btn-back" @click="goStep(4)"><AppIcon name="arrow-left" :size="15" /> เลือกเสื้อ</button>
-                <button type="button" class="reg-btn-primary" @click="goStep(6)">ไปชำระเงิน <AppIcon name="arrow-right" :size="15" /></button>
+                <button type="button" class="reg-btn-primary" :disabled="!stepCompletion[5]" @click="goStep(6)">ไปชำระเงิน <AppIcon name="arrow-right" :size="15" /></button>
               </div>
             </template>
 

@@ -163,8 +163,43 @@ function quotaText(event) {
   return `${registered} / ${totalCapacity}`
 }
 
-function statusClass(status) {
-  if (status === 'PUBLISHED') return 'status-open'
+function parseBangkokTime(value) {
+  if (!value || typeof value !== 'string') return null
+  const normalized = value.length === 16 ? `${value}:00+07:00` : value
+  const ms = Date.parse(normalized)
+  return Number.isFinite(ms) ? ms : null
+}
+
+function eventRegistrationState(event) {
+  if (!event || event.status !== 'PUBLISHED') return 'CLOSED'
+  const now = Date.now()
+  const startMs = parseBangkokTime(event.registrationStartsAt)
+  const endMs = parseBangkokTime(event.registrationEndsAt)
+  if (startMs != null && now < startMs) return 'UPCOMING'
+  if (endMs != null && now > endMs) return 'CLOSED'
+  return 'OPEN'
+}
+
+function eventStatusLabel(event) {
+  if (!event) return ''
+  if (event.status === 'PUBLISHED') {
+    const state = eventRegistrationState(event)
+    if (state === 'UPCOMING') return 'เผยแพร่ · รอเปิดรับสมัคร'
+    if (state === 'CLOSED') return 'ปิดรับสมัครแล้ว'
+    return 'เปิดรับสมัคร'
+  }
+  return statusLabels[event.status] || event.status
+}
+
+function statusClass(status, event = null) {
+  if (status === 'PUBLISHED') {
+    if (event) {
+      const state = eventRegistrationState(event)
+      if (state === 'UPCOMING') return 'status-upcoming'
+      if (state === 'CLOSED') return 'status-done'
+    }
+    return 'status-open'
+  }
   if (status === 'DRAFT') return 'status-draft'
   if (status === 'CANCELLED') return 'status-cancelled'
   return 'status-done'
@@ -436,7 +471,7 @@ async function save(nextStatus = editor.value.status) {
     events.value = nextEvents
     savedDraft = JSON.stringify(result)
     editor.value = JSON.parse(savedDraft)
-    const msg = statusChanged ? `เปลี่ยนสถานะเป็น “${statusLabels[saved.status]}” แล้ว` : 'บันทึกกิจกรรมแล้ว'
+    const msg = statusChanged ? `เปลี่ยนสถานะเป็น “${eventStatusLabel(saved)}” แล้ว` : 'บันทึกกิจกรรมแล้ว'
     notice.value = msg
     showResult('success', 'บันทึกสำเร็จ', msg)
   } catch (failure) {
@@ -784,7 +819,7 @@ function requireSignIn() {
                       </td>
                       <td role="cell">
                         <span class="event-cell-label" aria-hidden="true">สถานะ</span>
-                        <span class="status-pill" :class="statusClass(event.status)">{{ statusLabels[event.status] || event.status }}</span>
+                        <span class="status-pill" :class="statusClass(event.status, event)">{{ eventStatusLabel(event) }}</span>
                       </td>
                       <td role="cell" class="event-action-cell">
                         <div class="event-action-group">
@@ -910,7 +945,7 @@ function requireSignIn() {
                 </p>
                 <p class="setup-hint">เวลาทั้งหมดใช้เวลาไทย (UTC+7) · ปิดรับสมัครก่อนกำหนดได้เมื่อเต็มโควตา</p>
                 <div class="setup-publication-row">
-                  <p class="publication-status">สถานะปัจจุบัน <span class="status-pill" :class="statusClass(editor.status)">{{ statusLabels[editor.status] || editor.status }}</span></p>
+                  <p class="publication-status">สถานะปัจจุบัน <span class="status-pill" :class="statusClass(editor.status, editor)">{{ eventStatusLabel(editor) }}</span></p>
                   <div class="publication-actions">
                     <button v-if="member.isAdmin && (editor.status === 'CANCELLED' || editor.status === 'COMPLETED')" type="button" class="secondary-button" :disabled="saving" @click="reopenEvent">เปิดเผยแพร่อีกครั้ง</button>
                     <button v-if="editor.status !== 'DRAFT' && (member.isAdmin || !editor.registrations?.length)" type="button" class="secondary-button" :disabled="saving" @click="revertToDraft">เปลี่ยนเป็นแบบร่าง</button>
@@ -947,7 +982,7 @@ function requireSignIn() {
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z" /><circle cx="12" cy="12" r="2.75" /></svg>
                   <span>ตัวอย่างหน้ารับสมัคร</span>
                 </span>
-                <span class="status-pill" :class="statusClass(editor.status)">{{ statusLabels[editor.status] || editor.status }}</span>
+                <span class="status-pill" :class="statusClass(editor.status, editor)">{{ eventStatusLabel(editor) }}</span>
               </div>
               <div class="setup-preview-media">
                 <img class="setup-preview-image" :src="previewImage" alt="">
@@ -1019,7 +1054,7 @@ function requireSignIn() {
           </button>
         </nav>
 
-        <EventOverview v-if="tab === 'general'" :event="editor" :status-label="statusLabels[editor.status]" />
+        <EventOverview v-if="tab === 'general'" :event="editor" :status-label="eventStatusLabel(editor)" />
         <EventDescription v-if="tab === 'details'" :key="editor.id + mode" v-model="editor.description" :read-only="true" />
         <EventDistances v-if="tab === 'distances'" v-model="editor.distances" :registrations="editor.registrations" :read-only="true" :catalog="catalog" />
         <EventRegistrations v-if="tab === 'registrations'" :key="editor.id" :event-id="editor.id" :event-title="editor.title" :registrations="editor.registrations" :distances="editor.distances" @update-registrations="updateRegistrations" @session-expired="requireSignIn" />

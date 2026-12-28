@@ -33,6 +33,12 @@ export function validateEvent(event) {
   if (event.registrationStartsAt && event.registrationEndsAt && event.registrationEndsAt < event.registrationStartsAt) {
     return 'วันปิดสมัครต้องอยู่หลังวันเปิดสมัคร'
   }
+  if (event.endsAt && event.registrationEndsAt && event.registrationEndsAt > event.endsAt) {
+    return 'วันปิดรับสมัครต้องไม่อยู่หลังวันสิ้นสุดงาน'
+  }
+  if (event.endsAt && event.registrationStartsAt && event.registrationStartsAt > event.endsAt) {
+    return 'วันเปิดรับสมัครต้องไม่อยู่หลังวันสิ้นสุดงาน'
+  }
 
   if (event.status === 'PUBLISHED' && (
     !event.location.trim() || !event.startsAt || !event.endsAt ||
@@ -50,8 +56,8 @@ export function validateEvent(event) {
   for (const distance of event.distances) {
     if (!distance.name.trim()) return 'กรอกชื่อระยะหรือประเภทกิจกรรมให้ครบ'
     if (!/^\d{1,8}(?:\.\d{1,2})?$/.test(distance.price)) return 'ระบุค่าสมัครเป็นบาท ทศนิยมไม่เกิน 2 ตำแหน่ง'
-    if (distance.capacity && (!/^\d+$/.test(distance.capacity) || Number(distance.capacity) > 2147483647)) {
-      return 'โควตาต้องเป็นจำนวนเต็มระหว่าง 0 ถึง 2,147,483,647'
+    if (distance.capacity && (!/^\d+$/.test(distance.capacity) || Number(distance.capacity) < 1 || Number(distance.capacity) > 2147483647)) {
+      return 'โควตาต้องเป็นจำนวนเต็มตั้งแต่ 1 ถึง 2,147,483,647 (หรือเว้นว่างหากไม่จำกัด)'
     }
     for (const item of distance.accessories) {
       if (!item.name.trim() || !String(item.type ?? '').trim()) return 'ระบุชื่อและประเภทของที่ระลึกให้ครบ'
