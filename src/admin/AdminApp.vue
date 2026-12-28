@@ -7,6 +7,7 @@ import EventOverview from './EventOverview.vue'
 import AdminMembers from './AdminMembers.vue'
 import AdminHomeEditor from './AdminHomeEditor.vue'
 import AdminPromptPay from './AdminPromptPay.vue'
+import AdminAccTypes from './AdminAccTypes.vue'
 import ConfirmModal from '../components/ConfirmModal.vue'
 import ResultModal from '../components/ResultModal.vue'
 import ImageCropModal from '../components/ImageCropModal.vue'
@@ -222,6 +223,22 @@ function selectPromptPaySection() {
   notice.value = ''
   error.value = ''
   closeSidebarOnMobile()
+}
+
+function selectAccTypesSection() {
+  if (!member.value?.isAdmin) return
+  activeSection.value = 'acctypes'
+  notice.value = ''
+  error.value = ''
+  closeSidebarOnMobile()
+}
+
+function onAccTypesUpdated(nextTypes) {
+  if (!catalog.value) return
+  catalog.value = {
+    ...catalog.value,
+    accessoryTypes: (nextTypes || []).map(({ id, label }) => ({ id: String(id), label })),
+  }
 }
 
 function selectEventsSection() {
@@ -512,6 +529,13 @@ function requireSignIn() {
             </span>
             <svg v-if="activeSection === 'promptpay'" class="side-link-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
           </button>
+          <button v-if="member.isAdmin" type="button" class="side-link" :title="sidebarOpen ? undefined : 'ประเภทของที่ระลึก'" :aria-label="sidebarOpen ? undefined : 'ประเภทของที่ระลึก'" :aria-current="activeSection === 'acctypes' ? 'page' : undefined" @click="selectAccTypesSection">
+            <span class="side-link-inner">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m20 7-4-3h-2a2 2 0 0 1-4 0H8L4 7l2 4 2-1v10h8V10l2 1 2-4Z" /></svg>
+              <span class="side-link-text">ประเภทของที่ระลึก</span>
+            </span>
+            <svg v-if="activeSection === 'acctypes'" class="side-link-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+          </button>
           <button v-if="member.isAdmin" type="button" class="side-link" :title="sidebarOpen ? undefined : 'จัดการสมาชิก'" :aria-label="sidebarOpen ? undefined : 'จัดการสมาชิก'" :aria-current="activeSection === 'members' ? 'page' : undefined" @click="selectMembersSection">
             <span class="side-link-inner">
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" /></svg>
@@ -564,6 +588,10 @@ function requireSignIn() {
               <span class="breadcrumb-sep" aria-hidden="true"><AppIcon name="chevron-right" :size="13" /></span>
               <strong>บัญชีรับเงิน</strong>
             </template>
+            <template v-else-if="activeSection === 'acctypes'">
+              <span class="breadcrumb-sep" aria-hidden="true"><AppIcon name="chevron-right" :size="13" /></span>
+              <strong>ประเภทของที่ระลึก</strong>
+            </template>
             <template v-else-if="activeSection === 'members'">
               <span class="breadcrumb-sep" aria-hidden="true"><AppIcon name="chevron-right" :size="13" /></span>
               <strong>จัดการสมาชิก</strong>
@@ -592,6 +620,7 @@ function requireSignIn() {
       <main class="admin-main">
         <AdminHomeEditor v-if="activeSection === 'home' && member.isAdmin" @session-expired="requireSignIn" />
         <AdminPromptPay v-else-if="activeSection === 'promptpay'" @session-expired="requireSignIn" />
+        <AdminAccTypes v-else-if="activeSection === 'acctypes' && member.isAdmin" @updated="onAccTypesUpdated" @session-expired="requireSignIn" />
         <AdminMembers v-else-if="activeSection === 'members' && member.isAdmin" @session-expired="requireSignIn" />
         <template v-else-if="activeSection === 'track' && member.isAdmin">
           <header class="page-heading">
@@ -817,7 +846,7 @@ function requireSignIn() {
                 </div>
               </div>
               <div class="setup-card-body setup-embedded-panel">
-                <EventDistances v-model="editor.distances" :registrations="editor.registrations" :read-only="false" :catalog="catalog" />
+                <EventDistances v-model="editor.distances" :registrations="editor.registrations" :read-only="false" :catalog="catalog" :can-manage-types="Boolean(member?.isAdmin)" @manage-acc-types="selectAccTypesSection" />
               </div>
             </section>
 

@@ -526,6 +526,7 @@ onMounted(loadAll)
                   <span>{{ formatThaiDate(item.eventStartsAt) }}</span>
                   <span v-if="item.location">· {{ item.location }}</span>
                   <span>· ผู้สมัคร: {{ item.athleteName }}</span>
+                  <span v-if="item.accessoriesSummary">· {{ item.accessoriesSummary }}</span>
                 </p>
               </div>
               <div class="regis-card-side">
@@ -732,6 +733,7 @@ onMounted(loadAll)
           <div><dt>วันจัดงาน</dt><dd>{{ formatThaiDate(detailItem.eventStartsAt) }}</dd></div>
           <div v-if="detailItem.location"><dt>สถานที่</dt><dd>{{ detailItem.location }}</dd></div>
           <div v-if="detailItem.ageGroupName"><dt>รุ่นอายุ</dt><dd>{{ detailItem.ageGroupName }}</dd></div>
+          <div v-if="detailItem.accessoriesSummary"><dt>เสื้อ / ของที่ระลึก</dt><dd>{{ detailItem.accessoriesSummary }}</dd></div>
           <div><dt>ค่าสมัคร</dt><dd>฿{{ Number(detailItem.amount ?? detailItem.price).toLocaleString('th-TH', { minimumFractionDigits: 2 }) }}</dd></div>
           <div v-if="detailItem.registeredAt"><dt>วันที่สมัคร</dt><dd>{{ formatThaiDate(detailItem.registeredAt) }}</dd></div>
         </dl>

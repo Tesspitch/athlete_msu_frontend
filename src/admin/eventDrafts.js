@@ -46,7 +46,7 @@ export function validateEvent(event) {
       return 'โควตาต้องเป็นจำนวนเต็มระหว่าง 0 ถึง 2,147,483,647'
     }
     for (const item of distance.accessories) {
-      if (!item.name.trim() || item.sizes.length === 0) return 'ระบุชื่อของที่ระลึกและตัวเลือกไซส์ให้ครบ'
+      if (!item.name.trim() || !String(item.type ?? '').trim()) return 'ระบุชื่อและประเภทของที่ระลึกให้ครบ'
     }
     if (Array.isArray(distance.ageGroups) && distance.ageGroups.length) {
       const buckets = new Map()

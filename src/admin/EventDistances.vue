@@ -7,7 +7,9 @@ const props = defineProps({
   registrations: { type: Array, required: true },
   readOnly: Boolean,
   catalog: { type: Object, default: null },
+  canManageTypes: Boolean,
 })
+const emit = defineEmits(['manage-acc-types'])
 const accessoryTypes = { SHIRT: 'เสื้อแข่งขัน', FINISHER_SHIRT: 'เสื้อ Finisher', SOUVENIR: 'ของที่ระลึก' }
 const confirmDialog = ref({ open: false, title: '', message: '', onConfirm: null })
 
@@ -197,17 +199,20 @@ function hasRegistrations(distance) {
 
       <div class="section-heading accessory-heading">
         <h3>เสื้อและของที่ระลึกรวมในค่าสมัคร</h3>
-        <button v-if="!readOnly" type="button" class="secondary-button" @click="addAccessory(distance)">+ เพิ่มรายการ</button>
+        <div v-if="!readOnly" class="age-group-actions">
+          <button v-if="canManageTypes" type="button" class="secondary-button" @click="emit('manage-acc-types')">จัดการประเภท</button>
+          <button type="button" class="secondary-button" @click="addAccessory(distance)">+ เพิ่มรายการ</button>
+        </div>
       </div>
       <p v-if="!distance.accessories.length" class="muted">ยังไม่มีของที่ระลึกสำหรับระยะนี้</p>
       <template v-for="(item, itemIndex) in distance.accessories" :key="item.id">
         <dl v-if="readOnly" class="read-grid three-columns accessory-summary">
           <div><dt>ชื่อรายการ</dt><dd>{{ item.name }}</dd></div>
           <div><dt>ประเภท</dt><dd>{{ accessoryLabel(item.type) }}</dd></div>
-          <div><dt>ไซส์</dt><dd>{{ item.sizes.join(', ') }}</dd></div>
+          <div><dt>ไซส์</dt><dd>{{ item.sizes.length ? item.sizes.join(', ') : 'ไม่ต้องเลือกไซส์' }}</dd></div>
         </dl>
         <div v-else class="accessory-row">
-          <label>ชื่อรายการ <input v-model="item.name" maxlength="150"></label>
+          <label>ชื่อรายการ <input v-model="item.name" maxlength="150" placeholder="เช่น เสื้อวิ่ง 5K หรือ เหรียญ Finisher"></label>
           <label>ประเภท
             <select v-model="item.type">
               <template v-if="catalog">
@@ -218,10 +223,10 @@ function hasRegistrations(distance) {
             </select>
           </label>
           <fieldset class="size-options">
-            <legend>ไซส์</legend>
+            <legend>ไซส์ <span class="optional-label">(เว้นว่างได้หากไม่มีไซส์)</span></legend>
             <details v-if="catalog?.sizes.length" class="size-dropdown" name="accessory-sizes" @keydown.esc="closeSizeDropdown">
               <summary>
-                <span>{{ item.sizes.length ? item.sizes.join(', ') : 'เลือกไซส์' }}</span>
+                <span>{{ item.sizes.length ? item.sizes.join(', ') : 'ไม่ต้องเลือกไซส์' }}</span>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
               </summary>
               <div class="size-dropdown-options">

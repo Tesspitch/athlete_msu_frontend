@@ -36,6 +36,7 @@ let applyMoodFn = null
 let triggerCheerFn = null
 let zoomByFn = null
 let cleanupPointerFn = null
+let fallbackCanvasEl = null
 
 const moods = {
   day: {
@@ -171,11 +172,17 @@ async function initScene() {
     const width = Math.max(1, container.clientWidth)
     const height = Math.max(1, container.clientHeight)
 
-    renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
+    let shadowsOk = true
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'default' })
+    } catch {
+      renderer = new THREE.WebGLRenderer({ antialias: false, failIfMajorPerformanceCaveat: false })
+      shadowsOk = false
+    }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
     renderer.setSize(width, height)
-    renderer.shadowMap.enabled = true
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap
+    renderer.shadowMap.enabled = shadowsOk
+    if (shadowsOk) renderer.shadowMap.type = THREE.PCFSoftShadowMap
     renderer.toneMapping = THREE.ACESFilmicToneMapping
     renderer.toneMappingExposure = 1.05
     renderer.outputColorSpace = THREE.SRGBColorSpace
@@ -210,8 +217,8 @@ async function initScene() {
 
     const sun = new THREE.DirectionalLight(moods.day.sunColor, moods.day.sunInt)
     sun.position.set(...moods.day.sunPos)
-    sun.castShadow = true
-    sun.shadow.mapSize.set(2048, 2048)
+    sun.castShadow = shadowsOk
+    sun.shadow.mapSize.set(1024, 1024)
     sun.shadow.camera.near = 2
     sun.shadow.camera.far = 65
     const sBound = 16
@@ -368,7 +375,9 @@ async function initScene() {
     // Center circle
     const cRingGeo = new THREE.RingGeometry(0.9, 0.97, 36)
     cRingGeo.rotateX(-Math.PI / 2)
-    islandGroup.add(Object.assign(new THREE.Mesh(cRingGeo, lineMat), { position: new THREE.Vector3(0, 0.203, 0) }))
+    const cRingMesh = new THREE.Mesh(cRingGeo, lineMat)
+    cRingMesh.position.set(0, 0.203, 0)
+    islandGroup.add(cRingMesh)
 
     // Start / Finish line checkered strip on front straightaway
     const finishX = 0
@@ -928,9 +937,432 @@ async function initScene() {
     loadState.value = 'ready'
     rafId = window.requestAnimationFrame(animate)
   } catch (err) {
-    console.error('[diorama] WebGL init failed:', err)
-    loadState.value = 'error'
+    console.warn('[diorama] WebGL unavailable, switching to universal 2.5D Canvas engine:', err)
+    try {
+      renderer?.dispose?.()
+      renderer?.domElement?.remove?.()
+      renderer = null
+      initCanvas2DFallback()
+    } catch (fallbackErr) {
+      console.error('[diorama] Fallback init failed:', fallbackErr)
+      loadState.value = 'error'
+    }
   }
+}
+
+function initCanvas2DFallback() {
+  if (disposed || !mountEl.value) return
+  const container = mountEl.value
+  const cvs = document.createElement('canvas')
+  cvs.style.width = '100%'
+  cvs.style.height = '100%'
+  cvs.style.display = 'block'
+  container.appendChild(cvs)
+  fallbackCanvasEl = cvs
+  const ctx = cvs.getContext('2d')
+  if (!ctx) throw new Error('2D canvas unavailable')
+
+  let w = 1
+  let h = 1
+  let dpr = 1
+  const syncSize = () => {
+    if (!mountEl.value) return
+    dpr = Math.min(window.devicePixelRatio || 1, 2)
+    w = Math.max(1, mountEl.value.clientWidth)
+    h = Math.max(1, mountEl.value.clientHeight)
+    cvs.width = Math.round(w * dpr)
+    cvs.height = Math.round(h * dpr)
+  }
+  syncSize()
+  resizeObserver = new ResizeObserver(syncSize)
+  resizeObserver.observe(container)
+
+  // Isometric camera state (draggable 360° yaw + pitch + zoom)
+  let yaw = 0.68
+  let pitch = 0.56
+  let zoomScale = 1
+  let dragging = false
+  let lastX = 0
+  let lastY = 0
+  let downX = 0
+  let downY = 0
+
+  const halfS = 4.6
+  const innerR = 3.6
+  const laneCount = 6
+  const laneWidth = 0.36
+  const outerR = innerR + laneCount * laneWidth
+
+  const jerseyHex = ['#c22133', '#ffffff', '#230f15', '#e76b78', '#f59bb4', '#3b6ea5']
+  const runners2D = Array.from({ length: laneCount }, (_, i) => ({
+    idx: i,
+    laneRadius: innerR + (i + 0.5) * laneWidth,
+    t: (i / laneCount) * 0.92 + 0.04,
+    baseSpeed: 0.052 + (i % 3) * 0.009,
+    phase: i * 1.1,
+    boost: 0,
+    screenX: 0,
+    screenY: 0,
+  }))
+
+  const trees2D = [
+    [-6.8, -6.4, 1.05, true], [-4.9, -6.8, 0.85, false], [4.7, -6.8, 0.92, true], [6.9, -6.2, 1.08, false],
+    [-9.8, -3.5, 0.95, false], [-11.4, -1.3, 1.05, true], [-11.8, 1.2, 0.88, false], [-10.2, 3.6, 0.96, true],
+    [9.7, -3.8, 0.95, true], [11.3, -1.5, 1.0, false], [11.7, 1.1, 1.05, true], [10.2, 3.6, 0.9, false],
+    [-3.8, 6.9, 0.72, false], [3.9, 6.8, 0.76, true],
+  ]
+
+  const confetti2D = []
+  let cheerTimer = 0
+  let floatClock = 0
+
+  const project = (x, y, z) => {
+    const cosY = Math.cos(yaw)
+    const sinY = Math.sin(yaw)
+    const rx = x * cosY - z * sinY
+    const rz = x * sinY + z * cosY
+    const unit = Math.min(w, h) * 0.036 * zoomScale
+    return {
+      sx: w / 2 + rx * unit,
+      sy: h * 0.52 + (rz * Math.sin(pitch) - y * Math.cos(pitch)) * unit,
+      depth: rz,
+      unit,
+    }
+  }
+
+  const traceStadium = (hs, r, yOff = 0, steps = 48) => {
+    ctx.beginPath()
+    for (let i = 0; i <= steps; i += 1) {
+      const pos = pointOnStadium(i / steps, hs, r)
+      const p = project(pos.x, yOff, pos.z)
+      if (i === 0) ctx.moveTo(p.sx, p.sy)
+      else ctx.lineTo(p.sx, p.sy)
+    }
+    ctx.closePath()
+  }
+
+  triggerCheerFn = () => {
+    cheerTimer = 2.6
+    for (const r of runners2D) r.boost = Math.max(r.boost, 2.2)
+    for (let i = 0; i < 45; i += 1) {
+      confetti2D.push({
+        x: (Math.random() - 0.5) * 3.4,
+        y: 2.5 + Math.random(),
+        z: innerR + Math.random() * 2,
+        vx: (Math.random() - 0.5) * 3.4,
+        vy: 2 + Math.random() * 2.8,
+        vz: (Math.random() - 0.5) * 3.4,
+        life: 1.6,
+        color: ['#c22133', '#ffd166', '#f49bb4', '#ffffff', '#56cfe1'][i % 5],
+      })
+    }
+  }
+  applyMoodFn = () => {}
+  zoomByFn = (factor) => {
+    zoomScale = Math.max(0.65, Math.min(1.85, zoomScale / factor))
+  }
+
+  const onDown = (e) => {
+    dragging = true
+    lastX = downX = e.clientX
+    lastY = downY = e.clientY
+    cvs.setPointerCapture?.(e.pointerId)
+  }
+  const onMove = (e) => {
+    if (!dragging) return
+    const dx = e.clientX - lastX
+    const dy = e.clientY - lastY
+    lastX = e.clientX
+    lastY = e.clientY
+    yaw -= dx * 0.007
+    pitch = Math.max(0.32, Math.min(1.05, pitch + dy * 0.005))
+  }
+  const onUp = (e) => {
+    dragging = false
+    if (Math.hypot(e.clientX - downX, e.clientY - downY) <= 6) {
+      const rect = cvs.getBoundingClientRect()
+      const cx = e.clientX - rect.left
+      const cy = e.clientY - rect.top
+      for (const r of runners2D) {
+        if (Math.hypot(cx - r.screenX, cy - r.screenY) < 22) {
+          r.boost = 2.6
+          cheerCount.value += 1
+          showToast(`นักวิ่งเลน ${r.idx + 1} เร่งสปีด!`)
+          break
+        }
+      }
+    }
+  }
+  cvs.addEventListener('pointerdown', onDown)
+  cvs.addEventListener('pointermove', onMove)
+  cvs.addEventListener('pointerup', onUp)
+  cvs.addEventListener('pointercancel', () => { dragging = false })
+  cleanupPointerFn = () => {
+    cvs.removeEventListener('pointerdown', onDown)
+    cvs.removeEventListener('pointermove', onMove)
+    cvs.removeEventListener('pointerup', onUp)
+  }
+
+  const drawFrame = (now) => {
+    if (disposed) return
+    rafId = window.requestAnimationFrame(drawFrame)
+    if (!inView || document.hidden) {
+      lastTime = now
+      return
+    }
+    const rawDt = lastTime ? (now - lastTime) / 1000 : 0.016
+    const dt = Math.min(0.05, Math.max(0, rawDt))
+    lastTime = now
+
+    if (!paused.value) {
+      floatClock += dt
+      if (cheerTimer > 0) cheerTimer = Math.max(0, cheerTimer - dt)
+      for (const r of runners2D) {
+        if (r.boost > 0) r.boost = Math.max(0, r.boost - dt)
+        const mult = r.boost > 0 ? 1.85 : 1
+        r.t = (r.t + r.baseSpeed * speedLevel.value * mult * dt) % 1
+        r.phase += dt * 11 * speedLevel.value * mult
+      }
+      for (let i = confetti2D.length - 1; i >= 0; i -= 1) {
+        const p = confetti2D[i]
+        p.life -= dt
+        if (p.life <= 0) {
+          confetti2D.splice(i, 1)
+          continue
+        }
+        p.vy -= 6.5 * dt
+        p.x += p.vx * dt
+        p.y += p.vy * dt
+        p.z += p.vz * dt
+      }
+    }
+
+    const bob = Math.sin(floatClock * 0.9) * 0.1
+    ctx.save()
+    ctx.scale(dpr, dpr)
+
+    const bgHex = mood.value === 'night' ? '#1d0e15' : (mood.value === 'sunset' ? '#f1d1c4' : '#f4eaec')
+    ctx.fillStyle = bgHex
+    ctx.fillRect(0, 0, w, h)
+
+    // Ground shadow
+    traceStadium(5.4, 9.0, -1.8)
+    ctx.fillStyle = mood.value === 'night' ? 'rgba(0,0,0,0.34)' : 'rgba(42,20,28,0.12)'
+    ctx.fill()
+
+    // Earth underside + grass island
+    traceStadium(5.4, 8.4, bob - 0.55)
+    ctx.fillStyle = '#b68166'
+    ctx.fill()
+
+    traceStadium(5.4, 8.4, bob)
+    ctx.fillStyle = mood.value === 'night' ? '#4d8239' : '#7ac752'
+    ctx.fill()
+
+    // Track (MSU wine-red)
+    traceStadium(halfS, outerR, bob + 0.05, 64)
+    ctx.fillStyle = '#c22133'
+    ctx.fill()
+
+    // Lane lines
+    ctx.strokeStyle = 'rgba(255,248,249,0.9)'
+    ctx.lineWidth = 1.2
+    for (let i = 0; i <= laneCount; i += 1) {
+      traceStadium(halfS, innerR + i * laneWidth, bob + 0.06, 64)
+      ctx.stroke()
+    }
+
+    // Center grass infield + white field lines
+    traceStadium(halfS, innerR - 0.04, bob + 0.06, 56)
+    ctx.fillStyle = mood.value === 'night' ? '#3d7430' : '#5db647'
+    ctx.fill()
+
+    const fCorners = [[-4.2, -2.3], [4.2, -2.3], [4.2, 2.3], [-4.2, 2.3]]
+    ctx.beginPath()
+    fCorners.forEach(([fx, fz], idx) => {
+      const p = project(fx, bob + 0.07, fz)
+      if (idx === 0) ctx.moveTo(p.sx, p.sy)
+      else ctx.lineTo(p.sx, p.sy)
+    })
+    ctx.closePath()
+    ctx.stroke()
+    const mid1 = project(0, bob + 0.07, -2.3)
+    const mid2 = project(0, bob + 0.07, 2.3)
+    ctx.beginPath()
+    ctx.moveTo(mid1.sx, mid1.sy)
+    ctx.lineTo(mid2.sx, mid2.sy)
+    ctx.stroke()
+
+    // Finish line
+    const fl1 = project(0, bob + 0.07, innerR)
+    const fl2 = project(0, bob + 0.07, outerR)
+    ctx.strokeStyle = '#ffffff'
+    ctx.lineWidth = 3.2
+    ctx.beginPath()
+    ctx.moveTo(fl1.sx, fl1.sy)
+    ctx.lineTo(fl2.sx, fl2.sy)
+    ctx.stroke()
+
+    // Depth-sorted 3D items (trees, grandstand, arch, runners)
+    const drawables = []
+
+    for (const [tx, tz, sc, isPink] of trees2D) {
+      const p = project(tx, bob, tz)
+      drawables.push({
+        depth: p.depth,
+        draw: () => {
+          const r = p.unit * 0.48 * sc
+          ctx.fillStyle = '#8b5e46'
+          ctx.fillRect(p.sx - r * 0.22, p.sy - r * 0.9, r * 0.44, r * 0.95)
+          ctx.fillStyle = isPink ? '#f49bb4' : '#58a846'
+          ctx.beginPath()
+          ctx.arc(p.sx, p.sy - r * 1.35, r, 0, Math.PI * 2)
+          ctx.arc(p.sx + r * 0.55, p.sy - r * 1.05, r * 0.68, 0, Math.PI * 2)
+          ctx.arc(p.sx - r * 0.52, p.sy - r * 1.08, r * 0.64, 0, Math.PI * 2)
+          ctx.fill()
+        },
+      })
+    }
+
+    // Grandstand
+    const gsCenter = project(0, bob, -(outerR + 1.35))
+    drawables.push({
+      depth: gsCenter.depth,
+      draw: () => {
+        const g1 = project(-3.1, bob + 0.3, -(outerR + 0.9))
+        const g2 = project(3.1, bob + 0.3, -(outerR + 0.9))
+        const g3 = project(3.1, bob + 1.5, -(outerR + 1.9))
+        const g4 = project(-3.1, bob + 1.5, -(outerR + 1.9))
+        ctx.fillStyle = '#f8f3f2'
+        ctx.strokeStyle = '#d8cbcd'
+        ctx.lineWidth = 1.2
+        ctx.beginPath()
+        ctx.moveTo(g1.sx, g1.sy)
+        ctx.lineTo(g2.sx, g2.sy)
+        ctx.lineTo(g3.sx, g3.sy)
+        ctx.lineTo(g4.sx, g4.sy)
+        ctx.closePath()
+        ctx.fill()
+        ctx.stroke()
+
+        // Spectators
+        for (let i = 0; i < 9; i += 1) {
+          const sxWorld = -2.4 + i * 0.6
+          const jump = Math.abs(Math.sin(floatClock * (cheerTimer > 0 ? 11 : 2.6) + i)) * (cheerTimer > 0 ? 0.25 : 0.04)
+          const sp = project(sxWorld, bob + 0.75 + jump, -(outerR + 1.35))
+          ctx.fillStyle = jerseyHex[i % jerseyHex.length]
+          ctx.beginPath()
+          ctx.arc(sp.sx, sp.sy, Math.max(2.5, sp.unit * 0.16), 0, Math.PI * 2)
+          ctx.fill()
+          ctx.fillStyle = '#fad7c2'
+          ctx.beginPath()
+          ctx.arc(sp.sx, sp.sy - sp.unit * 0.22, Math.max(2, sp.unit * 0.12), 0, Math.PI * 2)
+          ctx.fill()
+        }
+
+        // Striped canopy
+        for (let i = 0; i < 8; i += 1) {
+          const xA = -3.2 + i * 0.8
+          const xB = xA + 0.8
+          const r1 = project(xA, bob + 2.2, -(outerR + 0.8))
+          const r2 = project(xB, bob + 2.2, -(outerR + 0.8))
+          const r3 = project(xB, bob + 2.4, -(outerR + 2.0))
+          const r4 = project(xA, bob + 2.4, -(outerR + 2.0))
+          ctx.fillStyle = i % 2 === 0 ? '#c22133' : '#ffffff'
+          ctx.beginPath()
+          ctx.moveTo(r1.sx, r1.sy)
+          ctx.lineTo(r2.sx, r2.sy)
+          ctx.lineTo(r3.sx, r3.sy)
+          ctx.lineTo(r4.sx, r4.sy)
+          ctx.closePath()
+          ctx.fill()
+        }
+      },
+    })
+
+    // Finish arch
+    const archC = project(0, bob, (innerR + outerR) / 2)
+    drawables.push({
+      depth: archC.depth + 0.15,
+      draw: () => {
+        const p1Base = project(0, bob + 0.1, innerR - 0.25)
+        const p1Top = project(0, bob + 2.3, innerR - 0.25)
+        const p2Base = project(0, bob + 0.1, outerR + 0.25)
+        const p2Top = project(0, bob + 2.3, outerR + 0.25)
+        ctx.strokeStyle = '#e3b04b'
+        ctx.lineWidth = Math.max(3, archC.unit * 0.22)
+        ctx.beginPath()
+        ctx.moveTo(p1Base.sx, p1Base.sy)
+        ctx.lineTo(p1Top.sx, p1Top.sy)
+        ctx.moveTo(p2Base.sx, p2Base.sy)
+        ctx.lineTo(p2Top.sx, p2Top.sy)
+        ctx.stroke()
+        ctx.strokeStyle = '#230f15'
+        ctx.lineWidth = Math.max(5, archC.unit * 0.42)
+        ctx.beginPath()
+        ctx.moveTo(p1Top.sx, p1Top.sy)
+        ctx.lineTo(p2Top.sx, p2Top.sy)
+        ctx.stroke()
+      },
+    })
+
+    // Runners
+    for (const r of runners2D) {
+      const pos = pointOnStadium(r.t, halfS, r.laneRadius)
+      const bounce = Math.abs(Math.sin(r.phase)) * 0.12
+      const p = project(pos.x, bob + 0.1 + bounce, pos.z)
+      r.screenX = p.sx
+      r.screenY = p.sy - p.unit * 0.45
+      drawables.push({
+        depth: p.depth,
+        draw: () => {
+          const u = p.unit
+          if (r.boost > 0) {
+            ctx.strokeStyle = '#ffd166'
+            ctx.lineWidth = 2
+            ctx.beginPath()
+            ctx.ellipse(p.sx, p.sy, u * 0.34, u * 0.18, 0, 0, Math.PI * 2)
+            ctx.stroke()
+          }
+          // Legs
+          const stride = Math.sin(r.phase) * u * 0.2
+          ctx.strokeStyle = '#230f15'
+          ctx.lineWidth = Math.max(2, u * 0.11)
+          ctx.beginPath()
+          ctx.moveTo(p.sx, p.sy - u * 0.28)
+          ctx.lineTo(p.sx - stride, p.sy)
+          ctx.moveTo(p.sx, p.sy - u * 0.28)
+          ctx.lineTo(p.sx + stride, p.sy)
+          ctx.stroke()
+          // Jersey torso
+          ctx.fillStyle = jerseyHex[r.idx]
+          ctx.beginPath()
+          ctx.arc(p.sx, p.sy - u * 0.46, Math.max(3.5, u * 0.2), 0, Math.PI * 2)
+          ctx.fill()
+          // Head
+          ctx.fillStyle = '#fad7c2'
+          ctx.beginPath()
+          ctx.arc(p.sx, p.sy - u * 0.78, Math.max(3, u * 0.16), 0, Math.PI * 2)
+          ctx.fill()
+        },
+      })
+    }
+
+    drawables.sort((a, b) => a.depth - b.depth)
+    for (const d of drawables) d.draw()
+
+    // Confetti
+    for (const c of confetti2D) {
+      const cp = project(c.x, bob + c.y, c.z)
+      ctx.fillStyle = c.color
+      ctx.fillRect(cp.sx - 3, cp.sy - 2, 6, 4)
+    }
+
+    ctx.restore()
+  }
+
+  loadState.value = 'ready'
+  rafId = window.requestAnimationFrame(drawFrame)
 }
 
 onMounted(() => {
@@ -982,6 +1414,7 @@ onBeforeUnmount(() => {
   }
   renderer?.dispose()
   renderer?.domElement?.remove()
+  fallbackCanvasEl?.remove()
 })
 </script>
 
