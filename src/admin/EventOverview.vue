@@ -1,4 +1,6 @@
 <script setup>
+import EventMapCard from '../components/EventMapCard.vue'
+
 defineProps({
   event: { type: Object, required: true },
   statusLabel: { type: String, required: true },
@@ -32,5 +34,8 @@ function thaiDate(value) {
       <div><dt>เปิดรับสมัคร</dt><dd>{{ thaiDate(event.registrationStartsAt) }}</dd></div>
       <div><dt>ปิดรับสมัคร</dt><dd>{{ thaiDate(event.registrationEndsAt) }}</dd></div>
     </dl>
+    <div v-if="event.lat != null && event.long != null && event.lat !== '' && event.long !== ''" style="margin-top: 16px;">
+      <EventMapCard :lat="event.lat" :long="event.long" :location-name="event.location" />
+    </div>
   </section>
 </template>

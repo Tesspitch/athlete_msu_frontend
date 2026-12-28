@@ -11,6 +11,7 @@ import { calculateAge, matchAgeGroup } from './ageGroup.js'
 import DataPackForm from './DataPackForm.vue'
 import ResultModal from '../components/ResultModal.vue'
 import LeaveConfirmModal from '../components/LeaveConfirmModal.vue'
+import EventMapCard from '../components/EventMapCard.vue'
 import AppIcon from '../components/AppIcon.vue'
 
 const eventId = new URLSearchParams(location.search).get('event') ?? ''
@@ -756,6 +757,13 @@ onBeforeUnmount(() => {
                   <strong>{{ content.event.location }}</strong>
                 </div>
               </div>
+
+              <EventMapCard
+                v-if="content.event.lat != null && content.event.long != null && content.event.lat !== '' && content.event.long !== ''"
+                :lat="content.event.lat"
+                :long="content.event.long"
+                :location-name="content.event.location"
+              />
 
               <div v-if="!isRegistrationOpen" class="reg-info-box" :class="registrationState === 'UPCOMING' ? 'is-upcoming' : 'is-closed'" role="status">
                 {{ registrationClosedText }}
