@@ -3,7 +3,9 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 const props = defineProps({
   modelValue: { type: String, default: '' },
-  placeholder: { type: String, default: 'เลือกวันเกิด' },
+  placeholder: { type: String, default: 'เลือกวันที่' },
+  withTime: Boolean,
+  defaultTime: { type: String, default: '' },
   required: Boolean,
   disabled: Boolean,
 })
@@ -15,6 +17,8 @@ const thaiMonths = [
 ]
 const thaiMonthsShort = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']
 const weekdays = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส']
+const hours = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'))
+const minutes = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'))
 
 const root = ref(null)
 const open = ref(false)
@@ -22,19 +26,41 @@ const today = new Date()
 const currentYear = today.getFullYear()
 const years = Array.from({ length: 115 }, (_, i) => currentYear + 5 - i)
 
-function parseIso(value) {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value || '')
-  if (!match) return null
-  return { y: Number(match[1]), m: Number(match[2]) - 1, d: Number(match[3]) }
+function pad2(n) {
+  return String(n).padStart(2, '0')
 }
 
-function toIso(y, m, d) {
-  return `${String(y).padStart(4, '0')}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+function parseIso(value) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/.exec(value || '')
+  if (!match) return null
+  return {
+    y: Number(match[1]),
+    m: Number(match[2]) - 1,
+    d: Number(match[3]),
+    hh: match[4] ?? null,
+    mm: match[5] ?? null,
+  }
+}
+
+function defaultHourMinute() {
+  const m = /^(\d{2}):(\d{2})$/.exec(props.defaultTime || '')
+  if (m) return { hh: m[1], mm: m[2] }
+  const now = new Date()
+  return { hh: pad2(now.getHours()), mm: pad2(now.getMinutes()) }
+}
+
+function formatModel(y, m, d, hh, mm) {
+  const datePart = `${String(y).padStart(4, '0')}-${pad2(m + 1)}-${pad2(d)}`
+  if (!props.withTime) return datePart
+  const def = defaultHourMinute()
+  return `${datePart}T${hh ?? def.hh}:${mm ?? def.mm}`
 }
 
 const selected = computed(() => parseIso(props.modelValue))
-const viewYear = ref(selected.value?.y ?? currentYear - 20)
+const viewYear = ref(selected.value?.y ?? currentYear)
 const viewMonth = ref(selected.value?.m ?? today.getMonth())
+const timeHour = ref(selected.value?.hh ?? defaultHourMinute().hh)
+const timeMinute = ref(selected.value?.mm ?? defaultHourMinute().mm)
 
 watch(
   () => props.modelValue,
@@ -43,14 +69,19 @@ watch(
     if (parsed) {
       viewYear.value = parsed.y
       viewMonth.value = parsed.m
+      if (parsed.hh != null) timeHour.value = parsed.hh
+      if (parsed.mm != null) timeMinute.value = parsed.mm
     }
   },
 )
 
 const displayText = computed(() => {
   if (!selected.value) return ''
-  const { y, m, d } = selected.value
-  return `${d} ${thaiMonthsShort[m]} ${y + 543}`
+  const { y, m, d, hh, mm } = selected.value
+  const dateText = `${d} ${thaiMonthsShort[m]} ${y + 543}`
+  if (!props.withTime) return dateText
+  const def = defaultHourMinute()
+  return `${dateText} · ${hh ?? def.hh}:${mm ?? def.mm} น.`
 })
 
 const calendarDays = computed(() => {
@@ -85,16 +116,37 @@ function isToday(cell) {
 
 function toggle() {
   if (props.disabled) return
-  if (!open.value && selected.value) {
-    viewYear.value = selected.value.y
-    viewMonth.value = selected.value.m
+  if (!open.value) {
+    if (selected.value) {
+      viewYear.value = selected.value.y
+      viewMonth.value = selected.value.m
+      if (selected.value.hh != null) timeHour.value = selected.value.hh
+      if (selected.value.mm != null) timeMinute.value = selected.value.mm
+    } else {
+      const now = new Date()
+      viewYear.value = now.getFullYear()
+      viewMonth.value = now.getMonth()
+      const def = defaultHourMinute()
+      timeHour.value = def.hh
+      timeMinute.value = def.mm
+    }
   }
   open.value = !open.value
 }
 
 function pick(cell) {
-  emit('update:modelValue', toIso(cell.y, cell.m, cell.d))
-  open.value = false
+  emit('update:modelValue', formatModel(cell.y, cell.m, cell.d, timeHour.value, timeMinute.value))
+  if (!props.withTime) open.value = false
+}
+
+function onTimeChange() {
+  if (!props.withTime) return
+  const base = selected.value ?? {
+    y: today.getFullYear(),
+    m: today.getMonth(),
+    d: today.getDate(),
+  }
+  emit('update:modelValue', formatModel(base.y, base.m, base.d, timeHour.value, timeMinute.value))
 }
 
 function prevMonth() {
@@ -116,8 +168,16 @@ function nextMonth() {
 }
 
 function pickToday() {
-  emit('update:modelValue', toIso(today.getFullYear(), today.getMonth(), today.getDate()))
-  open.value = false
+  const now = new Date()
+  viewYear.value = now.getFullYear()
+  viewMonth.value = now.getMonth()
+  const def = props.withTime ? { hh: pad2(now.getHours()), mm: pad2(now.getMinutes()) } : { hh: null, mm: null }
+  if (props.withTime) {
+    timeHour.value = def.hh
+    timeMinute.value = def.mm
+  }
+  emit('update:modelValue', formatModel(now.getFullYear(), now.getMonth(), now.getDate(), def.hh, def.mm))
+  if (!props.withTime) open.value = false
 }
 
 function clearValue() {
@@ -196,9 +256,26 @@ onBeforeUnmount(() => {
         </button>
       </div>
 
+      <div v-if="withTime" class="tdp-time-row">
+        <span class="tdp-time-label">เวลา</span>
+        <div class="tdp-time-inputs">
+          <select v-model="timeHour" aria-label="ชั่วโมง" @change="onTimeChange">
+            <option v-for="h in hours" :key="h" :value="h">{{ h }}</option>
+          </select>
+          <span class="tdp-time-sep">:</span>
+          <select v-model="timeMinute" aria-label="นาที" @change="onTimeChange">
+            <option v-for="m in minutes" :key="m" :value="m">{{ m }}</option>
+          </select>
+          <span class="tdp-time-unit">น.</span>
+        </div>
+      </div>
+
       <div class="tdp-footer">
         <button type="button" class="tdp-link" @click="clearValue">ล้างค่า</button>
-        <button type="button" class="tdp-link is-primary" @click="pickToday">วันนี้</button>
+        <div class="tdp-footer-right">
+          <button type="button" class="tdp-link is-primary" @click="pickToday">วันนี้</button>
+          <button v-if="withTime" type="button" class="tdp-done-btn" @click="open = false">ตกลง</button>
+        </div>
       </div>
     </div>
   </div>
@@ -370,6 +447,59 @@ onBeforeUnmount(() => {
   font-weight: 700;
 }
 
+.tdp-time-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #f0e8e6;
+}
+
+.tdp-time-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #5d4c4f;
+}
+
+.tdp-time-inputs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tdp-time-inputs select {
+  min-height: 32px;
+  padding: 2px 6px;
+  border: 1px solid #e7dddb;
+  border-radius: 7px;
+  background: #fbf8f7;
+  color: #271b1d;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.tdp-time-inputs select:focus {
+  border-color: #c22133;
+  outline: none;
+}
+
+.tdp-time-sep {
+  font-weight: 800;
+  color: #5d4c4f;
+}
+
+.tdp-time-unit {
+  margin-left: 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #7e7073;
+}
+
 .tdp-footer {
   display: flex;
   align-items: center;
@@ -377,6 +507,28 @@ onBeforeUnmount(() => {
   margin-top: 10px;
   padding-top: 10px;
   border-top: 1px solid #f0e8e6;
+}
+
+.tdp-footer-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tdp-done-btn {
+  border: 0;
+  padding: 5px 12px;
+  border-radius: 7px;
+  background: #c22133;
+  color: #ffffff;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.tdp-done-btn:hover {
+  background: #a4192a;
 }
 
 .tdp-link {

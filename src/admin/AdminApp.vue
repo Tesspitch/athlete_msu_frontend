@@ -917,8 +917,14 @@ function requireSignIn() {
               </div>
               <div class="setup-card-body">
                 <div class="form-grid setup-fields">
-                  <label><span>เปิดรับสมัคร <span class="required-mark" aria-hidden="true">*</span></span><input v-model="editor.registrationStartsAt" type="datetime-local" required></label>
-                  <label><span>ปิดรับสมัคร <span class="optional-label">(ไม่บังคับ)</span></span><input v-model="editor.registrationEndsAt" type="datetime-local"></label>
+                  <label>
+                    <span>เปิดรับสมัคร <span class="required-mark" aria-hidden="true">*</span></span>
+                    <ThaiDatePicker v-model="editor.registrationStartsAt" with-time default-time="09:00" placeholder="เลือกวันและเวลาเปิดรับสมัคร" required />
+                  </label>
+                  <label>
+                    <span>ปิดรับสมัคร <span class="optional-label">(ไม่บังคับ)</span></span>
+                    <ThaiDatePicker v-model="editor.registrationEndsAt" with-time default-time="23:59" placeholder="เลือกวันและเวลาปิดรับสมัคร" />
+                  </label>
                   <label class="span-all">
                     <span>
                       บัญชีรับเงินค่าสมัคร (PromptPay)
