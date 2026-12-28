@@ -597,7 +597,13 @@ onBeforeUnmount(() => {
                   <ol v-else-if="block.type === 'orderedList'">
                     <li v-for="(li, liIdx) in block.content" :key="liIdx">{{ plainText(li) }}</li>
                   </ol>
-                  <img v-else-if="block.type === 'image' && block.attrs?.src" :src="apiUrl(block.attrs.src)" :alt="block.attrs.alt || ''" @error="onCoverError" />
+                  <img
+                    v-else-if="block.type === 'image' && block.attrs?.src"
+                    :src="apiUrl(block.attrs.src)"
+                    :alt="block.attrs.alt || ''"
+                    :style="block.attrs?.width ? { width: Math.min(100, Math.max(25, Number(block.attrs.width))) + '%' } : null"
+                    @error="onCoverError"
+                  />
                 </template>
               </div>
               <p v-else class="reg-muted">ไม่มีรายละเอียดเพิ่มเติม</p>
@@ -715,10 +721,10 @@ onBeforeUnmount(() => {
                 </button>
               </div>
 
-              <p v-if="selectedProfile && selectedProfileIsDuplicate" class="reg-alert-error" role="alert">
+              <p v-if="!showNewProfileForm && content.profiles.length && selectedProfile && selectedProfileIsDuplicate" class="reg-alert-error" role="alert">
                 ผู้สมัครที่เลือกลงสมัครในระยะ {{ selectedDistance?.name }} ไปแล้ว กรุณาเลือกโปรไฟล์อื่น หรือเปลี่ยนไปสมัครระยะวิ่งอื่นของกิจกรรมนี้
               </p>
-              <p v-else-if="selectedProfile && selectedDistanceHasAgeGroups && !selectedProfileMatchesAgeGroup" class="reg-alert-error" role="alert">
+              <p v-else-if="!showNewProfileForm && content.profiles.length && selectedProfile && selectedDistanceHasAgeGroups && !selectedProfileMatchesAgeGroup" class="reg-alert-error" role="alert">
                 ผู้สมัครที่เลือกมีอายุ/เพศไม่ตรงกับรุ่นอายุที่เปิดรับสำหรับระยะ {{ selectedDistance?.name }} กรุณาเลือกโปรไฟล์อื่นหรือเปลี่ยนระยะวิ่ง
               </p>
 
@@ -1038,7 +1044,7 @@ onBeforeUnmount(() => {
 .reg-richtext h3 { margin: 4px 0 0; font-size: 15.5px; font-weight: 800; }
 .reg-richtext p { margin: 0; }
 .reg-richtext ul, .reg-richtext ol { margin: 0; padding-left: 18px; }
-.reg-richtext img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: contain; background: #faf7f6; border-radius: 6px; border: 1px solid #ece2e0; }
+.reg-richtext img { display: block; width: 100%; max-width: 100%; height: auto; object-fit: contain; background: #faf7f6; border-radius: 6px; border: 1px solid #ece2e0; }
 
 .reg-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding-top: 10px; border-top: 1px solid #f0e8e6; font-size: 13px; }
 .reg-detail-label { display: block; font-size: 11px; color: #c22133; font-weight: 700; margin-bottom: 2px; }
