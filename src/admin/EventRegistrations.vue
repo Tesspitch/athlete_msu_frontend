@@ -92,7 +92,7 @@ const shown = computed(() => {
   return props.registrations.filter((row) =>
     (!distance.value || row.distanceId === distance.value) &&
     (!payment.value || row.paymentStatus === payment.value) &&
-    (!term || [row.name, row.id, row.bibNumber, row.accessoriesSummary].some((value) => value?.toLocaleLowerCase().includes(term))),
+    (!term || [row.name, row.id, row.bibNumber, row.tel, row.accessoriesSummary].some((value) => value?.toLocaleLowerCase().includes(term))),
   )
 })
 
@@ -107,6 +107,7 @@ function exportExcel() {
     'รุ่นอายุ': row.ageGroupName || '',
     'เสื้อ / ของที่ระลึก': row.accessoriesSummary || '',
     'ชื่อ-นามสกุล': row.name || '',
+    'เบอร์โทรศัพท์': row.tel ? String(row.tel) : '',
     'เลขบัตรประชาชน': row.nid ? String(row.nid) : '',
     'สถานะการจ่ายเงิน': paymentLabels[row.paymentStatus] || row.paymentStatus || '',
   }))
@@ -119,6 +120,7 @@ function exportExcel() {
     { wch: 18 },
     { wch: 24 },
     { wch: 26 },
+    { wch: 15 },
     { wch: 18 },
     { wch: 16 },
   ]
@@ -258,6 +260,7 @@ async function performDecision() {
           <div><dt>ผู้สมัคร</dt><dd>{{ reviewed.name }}</dd></div>
           <div v-if="reviewed.ageGroupName"><dt>รุ่นอายุ</dt><dd>{{ reviewed.ageGroupName }}</dd></div>
           <div v-if="reviewed.accessoriesSummary"><dt>เสื้อ / ของที่ระลึก</dt><dd>{{ reviewed.accessoriesSummary }}</dd></div>
+          <div v-if="reviewed.tel"><dt>เบอร์โทรศัพท์</dt><dd>{{ reviewed.tel }}</dd></div>
           <div><dt>ยอดที่ต้องชำระ</dt><dd>{{ reviewed.amount }} บาท</dd></div>
           <div><dt>การชำระเงิน</dt><dd>{{ paymentLabels[reviewed.paymentStatus] || reviewed.paymentStatus }}</dd></div>
           <div v-if="reviewed.recipientName || reviewed.recipientMasked" class="span-all">
@@ -296,11 +299,12 @@ async function performDecision() {
     </div>
     <div v-if="shown.length" class="table-scroll registration-table">
       <table>
-        <thead><tr><th scope="col">ใบสมัคร</th><th scope="col">ผู้สมัคร</th><th scope="col">BIB</th><th scope="col">ระยะ</th><th scope="col">เสื้อ / ของที่ระลึก</th><th scope="col">สถานะสมัคร</th><th scope="col">การชำระเงิน</th><th scope="col">ยอด (บาท)</th><th scope="col">จัดการ</th></tr></thead>
+        <thead><tr><th scope="col">ใบสมัคร</th><th scope="col">ผู้สมัคร</th><th scope="col">เบอร์โทรศัพท์</th><th scope="col">BIB</th><th scope="col">ระยะ</th><th scope="col">เสื้อ / ของที่ระลึก</th><th scope="col">สถานะสมัคร</th><th scope="col">การชำระเงิน</th><th scope="col">ยอด (บาท)</th><th scope="col">จัดการ</th></tr></thead>
         <tbody>
           <tr v-for="row in shown" :key="row.id">
             <td><strong>#{{ row.id }}</strong></td>
             <td><strong>{{ row.name }}</strong><div v-if="row.ageGroupName" class="muted" style="font-size: 11.5px;">{{ row.ageGroupName }}</div></td>
+            <td><span v-if="row.tel">{{ row.tel }}</span><span v-else class="muted">—</span></td>
             <td><strong v-if="row.bibNumber">{{ row.bibNumber }}</strong><span v-else class="muted">ยังไม่ได้จัดเลข</span></td>
             <td>{{ distances.find(({ id }) => id === row.distanceId)?.name || '—' }}</td>
             <td><span v-if="row.accessoriesSummary">{{ row.accessoriesSummary }}</span><span v-else class="muted">—</span></td>
