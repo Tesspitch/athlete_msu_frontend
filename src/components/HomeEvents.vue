@@ -9,16 +9,11 @@ const props = defineProps({ section: { type: Object, required: true } })
 const endpoint = import.meta.env.VITE_EVENTS_API_URL?.trim() ?? apiUrl('/api/v1/events')
 const fallbackCover = baseUrl + 'mock/images/banner-track.jpg'
 const events = ref([])
-const status = ref(endpoint ? 'loading' : 'examples')
+const status = ref('loading')
 
-const items = computed(() =>
-  status.value === 'examples' ? props.section.items ?? [] : events.value,
-)
+const items = computed(() => events.value)
 
 const featuredItem = computed(() => {
-  if (status.value === 'examples') {
-    return items.value[0] ?? null
-  }
   return items.value.find((item) => item.status === 'PUBLISHED') ?? items.value[0] ?? null
 })
 
@@ -53,7 +48,6 @@ function allDistancesFull(event) {
 }
 
 function statusLabel(event) {
-  if (status.value === 'examples') return 'ตัวอย่าง'
   if (event.status === 'COMPLETED') return 'จบกิจกรรม'
   if (event.registrationState === 'UPCOMING') return 'ยังไม่เปิดรับสมัคร'
   if (!event.registrationOpen || event.registrationState === 'CLOSED') return 'ปิดรับสมัครแล้ว'
@@ -62,7 +56,6 @@ function statusLabel(event) {
 }
 
 function statusBadgeClass(event) {
-  if (status.value === 'examples') return 'is-open'
   if (event.status === 'COMPLETED') return 'is-muted'
   if (event.registrationState === 'UPCOMING') return 'is-amber'
   if (!event.registrationOpen || event.registrationState === 'CLOSED' || allDistancesFull(event)) return 'is-muted'
@@ -86,7 +79,10 @@ function onCoverError(e) {
 let request
 
 onMounted(async () => {
-  if (!endpoint) return
+  if (!endpoint) {
+    status.value = 'empty'
+    return
+  }
 
   request = new AbortController()
   try {
@@ -105,9 +101,9 @@ onMounted(async () => {
     }
 
     events.value = result.items
-    status.value = events.value.length ? 'live' : 'examples'
+    status.value = events.value.length ? 'live' : 'empty'
   } catch {
-    if (!request.signal.aborted) status.value = 'examples'
+    if (!request.signal.aborted) status.value = 'empty'
   }
 })
 
@@ -117,16 +113,25 @@ onBeforeUnmount(() => request?.abort())
 <template>
   <div class="home-events-block">
     <p v-if="status === 'loading'" class="events-note" role="status">กำลังโหลดกิจกรรม…</p>
+    <div v-else-if="status === 'empty'" class="he-empty-card" role="status">
+      <div class="he-empty-icon" aria-hidden="true">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="18" height="17" rx="2" />
+          <path d="M16 2v4M8 2v4M3 10h18" />
+          <path d="M9 15h6" />
+        </svg>
+      </div>
+      <h3>ยังไม่มีกิจกรรมที่เปิดรับสมัครในขณะนี้</h3>
+      <p>รอติดตามกิจกรรมงานวิ่งและการแข่งขันรอบถัดไปจากชมรมกรีฑา มมส. ได้เร็วๆ นี้</p>
+      <a :href="baseUrl + 'events/'" class="he-empty-cta">ไปหน้ากิจกรรมทั้งหมด <AppIcon name="arrow-right" :size="15" /></a>
+    </div>
     <template v-else>
       <div class="home-events-toolbar">
-        <p v-if="status === 'examples'" class="events-note">
-          {{ items.length ? 'รายการตัวอย่าง' : 'ยังไม่มีกิจกรรมที่เผยแพร่' }}
-        </p>
-        <span v-else class="events-note">คัดสรรงานวิ่งล่าสุดจากชมรมกรีฑา มมส.</span>
+        <span class="events-note">คัดสรรงานวิ่งล่าสุดจากชมรมกรีฑา มมส.</span>
         <a :href="baseUrl + 'events/'" class="home-events-all">ดูกิจกรรมทั้งหมด <AppIcon name="arrow-right" :size="15" /></a>
       </div>
 
-      <article v-if="featuredItem" class="he-featured" :class="{ 'is-clickable': status === 'live' }">
+      <article v-if="featuredItem" class="he-featured is-clickable">
         <div class="he-featured-media">
           <img :src="coverSrc(featuredItem)" :alt="featuredItem.title" @error="onCoverError" />
         </div>
@@ -147,7 +152,6 @@ onBeforeUnmount(() => request?.abort())
           </p>
           <p v-if="featuredItem.organizerName" class="he-organizer">จัดโดย {{ featuredItem.organizerName }}</p>
           <a
-            v-if="status === 'live'"
             :href="registerUrl(featuredItem)"
             class="he-cta-primary"
           >
@@ -157,7 +161,7 @@ onBeforeUnmount(() => request?.abort())
       </article>
 
       <div v-if="otherItems.length" class="he-grid">
-        <article v-for="item in otherItems" :key="item.id" class="he-card" :class="{ 'is-clickable': status === 'live' }">
+        <article v-for="item in otherItems" :key="item.id" class="he-card is-clickable">
           <div class="he-card-media">
             <img :src="coverSrc(item)" :alt="item.title" loading="lazy" @error="onCoverError" />
           </div>
@@ -170,7 +174,6 @@ onBeforeUnmount(() => request?.abort())
             </p>
             <p v-if="item.location || item.description" class="he-card-loc">{{ item.location || item.description }}</p>
             <a
-              v-if="status === 'live'"
               :href="registerUrl(item)"
               class="he-cta-outline"
             >
@@ -419,6 +422,64 @@ onBeforeUnmount(() => request?.abort())
   min-height: 34px;
   padding: 6px 13px;
   font-size: 12.5px;
+}
+
+.he-empty-card {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: clamp(32px, 5vw, 52px) 24px;
+  text-align: center;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.he-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border-radius: 6px;
+  background: rgba(194, 33, 51, 0.24);
+  border: 1px solid rgba(255, 196, 207, 0.28);
+  color: #ffd1da;
+}
+
+.he-empty-card h3 {
+  margin: 2px 0 0;
+  font-size: clamp(19px, 2.2vw, 24px);
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.he-empty-card p {
+  margin: 0;
+  max-width: 480px;
+  font-size: 14.5px !important;
+  color: #e6ccd3;
+}
+
+.he-empty-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  margin-top: 8px;
+  padding: 8px 18px;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background-color 180ms ease, border-color 180ms ease;
+}
+
+.he-empty-cta:hover {
+  background: #c22133;
+  border-color: #c22133;
 }
 
 @media (max-width: 860px) {

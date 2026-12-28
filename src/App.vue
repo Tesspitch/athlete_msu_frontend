@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref } from 'vue'
 import HomeHero from './components/HomeHero.vue'
 import HomeSection from './components/HomeSection.vue'
 import CookieBanner from './components/CookieBanner.vue'
@@ -7,6 +7,8 @@ import AppIcon from './components/AppIcon.vue'
 import { baseUrl, currentMember, loginLink } from './account/authClient.js'
 import { apiUrl } from './config/api.js'
 import { applyFavicon } from './composables/useBrand.js'
+
+const HomeTrackDiorama = defineAsyncComponent(() => import('./components/HomeTrackDiorama.vue'))
 
 const sections = ref([])
 const brand = ref({
@@ -130,6 +132,7 @@ onMounted(() => {
           <HomeHero v-if="section.type === 'banner' && section.items?.length" :section="section" />
           <HomeSection v-else :section="section" />
         </template>
+        <HomeTrackDiorama />
       </template>
     </main>
 
