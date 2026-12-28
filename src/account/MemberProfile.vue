@@ -10,6 +10,7 @@ import { savePromptPayQrImage } from '../utils/savePromptPayQr.js'
 import SearchableSelect from '../components/SearchableSelect.vue'
 import ThaiDatePicker from '../components/ThaiDatePicker.vue'
 import ResultModal from '../components/ResultModal.vue'
+import ConfirmModal from '../components/ConfirmModal.vue'
 import AppIcon from '../components/AppIcon.vue'
 
 const props = defineProps({
@@ -331,6 +332,60 @@ const payError = ref('')
 const paySubmitting = ref(false)
 const detailItem = ref(null)
 const resultModal = ref({ open: false, tone: 'success', title: '', message: '', bibNumber: '' })
+const cancelModal = ref({ open: false, item: null, submitting: false })
+
+function promptCancelRegis(item) {
+  if (!isUnpaidPending(item) || cancelModal.value.submitting) return
+  cancelModal.value = { open: true, item, submitting: false }
+}
+
+function closeCancelModal() {
+  if (cancelModal.value.submitting) return
+  cancelModal.value = { open: false, item: null, submitting: false }
+}
+
+async function confirmCancelRegis() {
+  const target = cancelModal.value.item
+  if (!target || cancelModal.value.submitting) return
+  cancelModal.value.submitting = true
+  try {
+    const res = await fetch(apiUrl(`/api/me/registrations/${target.id}/cancel`), {
+      method: 'POST',
+      credentials: apiCredentials,
+    })
+    const result = await res.json().catch(() => ({}))
+    cancelModal.value = { open: false, item: null, submitting: false }
+    if (!res.ok) {
+      resultModal.value = {
+        open: true,
+        tone: 'error',
+        title: 'ยกเลิกไม่สำเร็จ',
+        message: result.message || 'ไม่สามารถยกเลิกใบสมัครได้ กรุณาลองใหม่อีกครั้ง',
+        bibNumber: '',
+      }
+      return
+    }
+    if (detailItem.value?.id === target.id) detailItem.value = null
+    const regRes = await api('/api/me/registrations')
+    registrations.value = regRes.items || []
+    resultModal.value = {
+      open: true,
+      tone: 'success',
+      title: 'ยกเลิกใบสมัครแล้ว',
+      message: result.message || 'ยกเลิกใบสมัครและคืนโควตาเรียบร้อยแล้ว',
+      bibNumber: '',
+    }
+  } catch {
+    cancelModal.value = { open: false, item: null, submitting: false }
+    resultModal.value = {
+      open: true,
+      tone: 'error',
+      title: 'เชื่อมต่อไม่สำเร็จ',
+      message: 'เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
+      bibNumber: '',
+    }
+  }
+}
 
 const payQrSrc = computed(() =>
   payQr.value?.svg
@@ -531,6 +586,7 @@ onMounted(loadAll)
               </div>
               <div class="regis-card-side">
                 <div class="regis-badges">
+                  <span v-if="item.eventStatus === 'CANCELLED'" class="profile-pill is-cancelled">กิจกรรมถูกยกเลิก</span>
                   <span class="profile-pill" :class="regisClass(item.registrationStatus)">{{ regisLabels[item.registrationStatus] || item.registrationStatus }}</span>
                   <span v-if="item.paymentStatus" class="profile-pill" :class="paymentClass(item.paymentStatus)">{{ paymentLabels[item.paymentStatus] || item.paymentStatus }}</span>
                 </div>
@@ -548,8 +604,16 @@ onMounted(loadAll)
                     ชำระเงิน / แนบสลิป
                   </button>
                   <span v-else-if="isPayWindowClosed(item)" class="profile-pill is-muted">
-                    {{ item.registrationState === 'UPCOMING' ? 'ยังไม่ถึงเวลาเปิดชำระ' : 'หมดเขตชำระเงิน' }}
+                    {{ item.eventStatus === 'CANCELLED' ? 'กิจกรรมถูกยกเลิก' : (item.registrationState === 'UPCOMING' ? 'ยังไม่ถึงเวลาเปิดชำระ' : 'หมดเขตชำระเงิน') }}
                   </span>
+                  <button
+                    v-if="isUnpaidPending(item)"
+                    type="button"
+                    class="profile-btn-outline regis-cancel-btn"
+                    @click.stop="promptCancelRegis(item)"
+                  >
+                    ยกเลิกใบสมัคร
+                  </button>
                   <span class="regis-detail-hint">ดูรายละเอียด <AppIcon name="chevron-right" :size="14" /></span>
                 </div>
               </div>
@@ -723,9 +787,13 @@ onMounted(loadAll)
         </div>
 
         <div class="regis-badges">
+          <span v-if="detailItem.eventStatus === 'CANCELLED'" class="profile-pill is-cancelled">กิจกรรมถูกยกเลิก</span>
           <span class="profile-pill" :class="regisClass(detailItem.registrationStatus)">{{ regisLabels[detailItem.registrationStatus] || detailItem.registrationStatus }}</span>
           <span v-if="detailItem.paymentStatus" class="profile-pill" :class="paymentClass(detailItem.paymentStatus)">{{ paymentLabels[detailItem.paymentStatus] || detailItem.paymentStatus }}</span>
         </div>
+        <p v-if="detailItem.eventStatus === 'CANCELLED'" class="profile-alert is-error" style="margin: 12px 0 0;">
+          กิจกรรมนี้ถูกยกเลิกโดยผู้จัดงาน/ผู้ดูแลระบบ หากได้ชำระเงินแล้วกรุณาติดต่อผู้จัดงานเพื่อดำเนินการคืนเงิน
+        </p>
 
         <dl class="detail-rows">
           <div><dt>เลขที่ใบสมัคร</dt><dd>#{{ detailItem.id }}</dd></div>
@@ -740,6 +808,14 @@ onMounted(loadAll)
 
         <div class="pay-modal-actions">
           <a v-if="detailItem.eventId" :href="`${baseUrl}register/?event=${encodeURIComponent(detailItem.eventId)}`" class="profile-btn-outline">ดูรายละเอียดงาน</a>
+          <button
+            v-if="isUnpaidPending(detailItem)"
+            type="button"
+            class="profile-btn-outline regis-cancel-btn"
+            @click="const target = detailItem; detailItem = null; promptCancelRegis(target)"
+          >
+            ยกเลิกใบสมัคร
+          </button>
           <button
             v-if="canPayLaterItem(detailItem)"
             type="button"
@@ -792,6 +868,15 @@ onMounted(loadAll)
         </div>
       </div>
     </div>
+    <ConfirmModal
+      :open="cancelModal.open"
+      title="ยืนยันยกเลิกใบสมัคร"
+      :message="cancelModal.item ? `ต้องการยกเลิกใบสมัคร #${cancelModal.item.id} (${cancelModal.item.eventTitle} — ${cancelModal.item.distance}) ใช่หรือไม่? โควตาจะถูกคืนกลับให้ผู้สมัครคนอื่นทันที` : ''"
+      confirm-text="ยืนยันยกเลิก"
+      tone="danger"
+      @confirm="confirmCancelRegis"
+      @cancel="closeCancelModal"
+    />
     <ResultModal
       :open="resultModal.open"
       :tone="resultModal.tone"
@@ -1177,5 +1262,20 @@ onMounted(loadAll)
   .dp-meta { grid-template-columns: 1fr; }
   .span-2 { grid-column: auto; }
   .regis-card-side { justify-items: start; }
+}
+.profile-pill.is-cancelled {
+  background: #fee4e2;
+  color: #b42318;
+  border: 1px solid #fecdca;
+}
+
+.regis-cancel-btn {
+  color: #b42318;
+  border-color: #f3c4c0;
+}
+
+.regis-cancel-btn:hover {
+  background: #fef3f2;
+  border-color: #e6958e;
 }
 </style>

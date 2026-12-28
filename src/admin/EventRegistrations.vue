@@ -1,6 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import { loadDatabaseEvent, reviewSlip, slipImageUrl } from './adminApi.js'
+import { cancelAdminRegistration, loadDatabaseEvent, reviewSlip, slipImageUrl } from './adminApi.js'
 import { apiCredentials } from '../config/api.js'
 import ConfirmModal from '../components/ConfirmModal.vue'
 import AppIcon from '../components/AppIcon.vue'
@@ -24,7 +24,7 @@ const slipBlobUrl = ref('')
 const saving = ref(false)
 const error = ref('')
 const notice = ref('')
-const confirmDialog = ref({ open: false, title: '', message: '', confirmText: 'ยืนยัน', tone: 'primary', action: null })
+const confirmDialog = ref({ open: false, title: '', message: '', confirmText: 'ยืนยัน', tone: 'primary', action: null, targetRow: null })
 const paymentLabels = { PAID: 'ชำระแล้ว', PENDING: 'รอชำระ', UNDER_REVIEW: 'รอตรวจสลิป', FREE: 'ฟรี', REJECTED: 'สลิปไม่ผ่าน' }
 const registrationLabels = { CONFIRMED: 'ยืนยันแล้ว', PENDING_PAYMENT: 'รอชำระเงิน', CANCELLED: 'ยกเลิก', EXPIRED: 'หมดเวลาชำระ' }
 const slipLabels = { PENDING: 'รอตรวจสลิป', APPROVED: 'อนุมัติแล้ว', REJECTED: 'ไม่อนุมัติ' }
@@ -152,14 +152,57 @@ function submitDecision(action) {
   }
 }
 
+function isCancellablePending(row) {
+  if (!row || row.registrationStatus !== 'PENDING_PAYMENT') return false
+  return !row.paymentStatus || ['PENDING', 'REJECTED'].includes(row.paymentStatus)
+}
+
+function promptCancelRegistration(row) {
+  if (saving.value || !isCancellablePending(row)) return
+  confirmDialog.value = {
+    open: true,
+    title: 'ยืนยันยกเลิกใบสมัคร',
+    message: `ผู้สมัคร: ${row.name} (ใบสมัคร #${row.id}) — ระบบจะยกเลิกใบสมัครและคืนโควตา 1 ที่ให้ระยะนี้โดยอัตโนมัติ`,
+    confirmText: 'ยกเลิกใบสมัคร',
+    tone: 'danger',
+    action: 'cancel-registration',
+    targetRow: row,
+  }
+}
+
 function closeConfirm() {
-  confirmDialog.value = { ...confirmDialog.value, open: false, action: null }
+  confirmDialog.value = { ...confirmDialog.value, open: false, action: null, targetRow: null }
 }
 
 async function performDecision() {
   const action = confirmDialog.value.action
+  const targetRow = confirmDialog.value.targetRow
   closeConfirm()
-  if (!action || saving.value || !canReview.value) return
+  if (!action || saving.value) return
+  if (action === 'cancel-registration' && targetRow) {
+    const eventId = props.eventId
+    saving.value = true
+    error.value = ''
+    notice.value = ''
+    try {
+      const result = await cancelAdminRegistration(eventId, targetRow.id)
+      emit(
+        'update-registrations',
+        eventId,
+        props.registrations.map((item) =>
+          item.id === targetRow.id ? { ...item, registrationStatus: 'CANCELLED' } : item,
+        ),
+      )
+      notice.value = result.message || 'ยกเลิกใบสมัครและคืนโควตาเรียบร้อยแล้ว'
+    } catch (failure) {
+      if (failure.status === 401) emit('session-expired')
+      else error.value = failure.message
+    } finally {
+      saving.value = false
+    }
+    return
+  }
+  if (!canReview.value) return
   const approving = action === 'approve'
   const row = reviewed.value
   const eventId = props.eventId
@@ -265,8 +308,11 @@ async function performDecision() {
             <td><span class="status" :class="{ positive: ['PAID', 'FREE'].includes(row.paymentStatus) }">{{ paymentLabels[row.paymentStatus] || row.paymentStatus }}</span></td>
             <td>{{ row.amount }}</td>
             <td style="white-space: nowrap;">
-              <button v-if="row.slipId" type="button" class="secondary-button reg-slip-btn" :aria-label="`ดูสลิปของ ${row.name} ใบสมัคร ${row.id}`" @click="openReview(row.id)">ดูสลิป</button>
-              <span v-else class="muted">—</span>
+              <div class="reg-row-actions">
+                <button v-if="row.slipId" type="button" class="secondary-button reg-slip-btn" :aria-label="`ดูสลิปของ ${row.name} ใบสมัคร ${row.id}`" @click="openReview(row.id)">ดูสลิป</button>
+                <button v-if="isCancellablePending(row)" type="button" class="secondary-button reg-cancel-btn" :disabled="saving" @click="promptCancelRegistration(row)">ยกเลิก</button>
+                <span v-if="!row.slipId && !isCancellablePending(row)" class="muted">—</span>
+              </div>
             </td>
           </tr>
         </tbody>
@@ -300,11 +346,25 @@ async function performDecision() {
   padding: 5px 12px;
   font-size: 12.5px;
 }
-.reg-slip-btn {
+.reg-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.reg-slip-btn,
+.reg-cancel-btn {
   min-height: 30px;
   padding: 4px 12px;
   font-size: 12.5px;
   white-space: nowrap;
+}
+.reg-cancel-btn {
+  color: #b42318;
+  border-color: #f3c4c0;
+}
+.reg-cancel-btn:hover:not(:disabled) {
+  background: #fef3f2;
+  border-color: #e6958e;
 }
 .registration-table th,
 .registration-table td {

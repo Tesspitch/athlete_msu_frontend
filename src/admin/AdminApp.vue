@@ -479,6 +479,16 @@ function revertToDraft() {
   })
 }
 
+function reopenEvent() {
+  askConfirm({
+    title: 'เปิดกิจกรรมอีกครั้ง?',
+    message: 'สถานะกิจกรรมจะถูกเปลี่ยนกลับเป็น “เผยแพร่” และเปิดให้แสดงบนหน้าสาธารณะตามช่วงเวลารับสมัครที่กำหนด',
+    confirmText: 'เปิดเผยแพร่อีกครั้ง',
+    tone: 'primary',
+    onConfirm: () => save('PUBLISHED'),
+  })
+}
+
 function completeEvent() {
   askConfirm({
     title: 'ยืนยันจบกิจกรรม',
@@ -902,6 +912,7 @@ function requireSignIn() {
                 <div class="setup-publication-row">
                   <p class="publication-status">สถานะปัจจุบัน <span class="status-pill" :class="statusClass(editor.status)">{{ statusLabels[editor.status] || editor.status }}</span></p>
                   <div class="publication-actions">
+                    <button v-if="member.isAdmin && (editor.status === 'CANCELLED' || editor.status === 'COMPLETED')" type="button" class="secondary-button" :disabled="saving" @click="reopenEvent">เปิดเผยแพร่อีกครั้ง</button>
                     <button v-if="editor.status !== 'DRAFT' && (member.isAdmin || !editor.registrations?.length)" type="button" class="secondary-button" :disabled="saving" @click="revertToDraft">เปลี่ยนเป็นแบบร่าง</button>
                     <button v-if="editor.status === 'PUBLISHED'" type="button" class="secondary-button" :disabled="saving" @click="completeEvent">จบกิจกรรม</button>
                     <button v-if="member.isAdmin && (editor.status === 'DRAFT' || editor.status === 'PUBLISHED')" type="button" class="secondary-button" :disabled="saving" @click="cancelEvent">ยกเลิกกิจกรรม</button>

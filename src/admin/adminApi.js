@@ -40,3 +40,10 @@ export function slipImageUrl(eventId, row) {
 export function reviewSlip(eventId, row, action) {
   return request(slipPath(eventId, row) + '/' + action, { method: 'POST' })
 }
+
+export function cancelAdminRegistration(eventId, registrationId) {
+  return request(
+    `events/${encodeURIComponent(eventId)}/registrations/${encodeURIComponent(registrationId)}/cancel`,
+    { method: 'POST' },
+  )
+}
