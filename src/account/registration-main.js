@@ -3,5 +3,6 @@ import '@fontsource-variable/noto-sans-thai'
 import '../theme.css'
 import './account.css'
 import RegistrationPage from './RegistrationPage.vue'
+import { mountWithRecovery } from '../utils/preloadRecovery.js'
 
-createApp(RegistrationPage).mount('#app')
+mountWithRecovery(createApp, RegistrationPage)

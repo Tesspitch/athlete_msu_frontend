@@ -38,7 +38,7 @@ const loginVisualStyle = computed(() => {
   const url = loginConfig.value.imageUrl ? apiUrl(loginConfig.value.imageUrl) : ''
   return url ? { '--login-bg-image': `url('${url}')` } : {}
 })
-const mode = ref(new URLSearchParams(location.search).get('mode') === 'register' && !next ? 'register' : 'login'), name = ref(''), username = ref(''), password = ref(''), message = ref(googleErrorMessages[authError] || ''), busy = ref(false), ready = ref(false), showPassword = ref(false), googleEnabled = ref(false), member = ref(null), challenge = ref(null), challengeToken = ref('')
+const mode = ref(new URLSearchParams(location.search).get('mode') === 'register' && !adminDestination ? 'register' : 'login'), name = ref(''), username = ref(''), password = ref(''), message = ref(googleErrorMessages[authError] || ''), busy = ref(false), ready = ref(false), showPassword = ref(false), googleEnabled = ref(false), member = ref(null), challenge = ref(null), challengeToken = ref(''), siteKey = ref('')
 const googleLoginUrl = computed(() => apiUrl('/api/auth/google/start' + (next ? '?next=' + encodeURIComponent(destination) : '')))
 const passwordRules = computed(() => [
   { key: 'length', label: 'อย่างน้อย 8 ตัวอักษร', passed: [...password.value].length >= 8 },
@@ -46,12 +46,12 @@ const passwordRules = computed(() => [
   { key: 'upper', label: 'ตัวพิมพ์ใหญ่ (A-Z)', passed: /[A-Z]/.test(password.value) },
   { key: 'number', label: 'ตัวเลข (0-9)', passed: /[0-9]/.test(password.value) },
 ])
-let siteKey, widget, active = true
+let widget, active = true
 function renderChallenge() {
   challengeToken.value = ''
-  if (!window.turnstile || !siteKey || !challenge.value || !active) return
+  if (!window.turnstile || !siteKey.value || !challenge.value || !active) return
   if (widget !== undefined) window.turnstile.remove(widget)
-  widget = window.turnstile.render(challenge.value, { sitekey: siteKey, action: mode.value, callback: token => { challengeToken.value = token }, 'expired-callback': () => { challengeToken.value = '' }, 'error-callback': () => { challengeToken.value = '' } })
+  widget = window.turnstile.render(challenge.value, { sitekey: siteKey.value, action: mode.value, callback: token => { challengeToken.value = token }, 'expired-callback': () => { challengeToken.value = '' }, 'error-callback': () => { challengeToken.value = '' } })
 }
 async function loadLoginContent() {
   try {
@@ -67,9 +67,9 @@ onMounted(async () => {
   loadLoginContent()
   try {
     const config = await api('/api/auth/config')
-    siteKey = config.turnstileSiteKey
+    siteKey.value = config.turnstileSiteKey || ''
     googleEnabled.value = Boolean(config.googleEnabled)
-    if (siteKey) {
+    if (siteKey.value) {
       const script = document.createElement('script')
       script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
       script.async = true
@@ -90,7 +90,7 @@ async function submit() {
     message.value = 'รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร และประกอบด้วยตัวพิมพ์เล็ก ตัวพิมพ์ใหญ่ และตัวเลข'
     return
   }
-  if (siteKey && !challengeToken.value) { message.value = 'กรุณายืนยันความปลอดภัยก่อนดำเนินการ'; return }
+  if (siteKey.value && !challengeToken.value) { message.value = 'กรุณายืนยันความปลอดภัยก่อนดำเนินการ'; return }
   busy.value = true
   message.value = ''
   try {

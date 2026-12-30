@@ -370,9 +370,23 @@ async function performDecision() {
   background: #fef3f2;
   border-color: #e6958e;
 }
+.registration-table table {
+  width: 100%;
+  min-width: 0;
+}
 .registration-table th,
 .registration-table td {
+  padding: 10px 10px;
+  font-size: 13px;
   vertical-align: middle;
   white-space: nowrap;
+}
+.registration-table td:first-child {
+  min-width: 0;
+  white-space: nowrap;
+}
+.registration-table td:nth-child(6) {
+  white-space: normal;
+  min-width: 140px;
 }
 </style>

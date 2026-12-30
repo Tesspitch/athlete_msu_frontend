@@ -23,6 +23,13 @@ export function loginLink(next) {
 export function safeReturn(next) {
   if (!next || !next.startsWith('/') || next.startsWith('//') || next.includes('\\')) return baseUrl
   const url = new URL(next, location.origin)
-  if (url.origin !== location.origin || ![baseUrl, baseUrl + 'admin/', baseUrl + 'register/'].includes(url.pathname)) return baseUrl
+  const allowed = [
+    baseUrl,
+    baseUrl + 'admin/',
+    baseUrl + 'register/',
+    baseUrl + 'events/',
+    baseUrl + 'account/',
+  ]
+  if (url.origin !== location.origin || !allowed.includes(url.pathname)) return baseUrl
   return url.pathname + url.search
 }

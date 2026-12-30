@@ -46,6 +46,15 @@ const selectedSizes = ref({})
 const acceptedTerms = ref(false)
 const slipFile = ref(null)
 const slipError = ref('')
+const showNewProfileForm = ref(false)
+const profileNotice = ref('')
+const fullDataPacks = ref([])
+const loadingDataPacks = ref(false)
+const editPackFormRef = ref(null)
+const qrData = ref(null)
+const qrLoading = ref(false)
+const qrError = ref('')
+const savingQr = ref(false)
 
 const draftStorageKey = eventId ? `ath_msu_reg_draft_${eventId}` : ''
 const leaveModalOpen = ref(false)
@@ -175,15 +184,6 @@ function saveDraftAndLeave() {
   window.removeEventListener('beforeunload', onBeforeUnload)
   if (target) location.href = target
 }
-const showNewProfileForm = ref(false)
-const profileNotice = ref('')
-const fullDataPacks = ref([])
-const loadingDataPacks = ref(false)
-const editPackFormRef = ref(null)
-const qrData = ref(null)
-const qrLoading = ref(false)
-const qrError = ref('')
-const savingQr = ref(false)
 
 async function downloadQr() {
   if (!qrData.value?.svg || savingQr.value) return
@@ -718,7 +718,7 @@ onBeforeUnmount(() => {
       </div>
 
       <template v-else-if="content">
-        <div class="reg-layout">
+        <div class="reg-layout" :class="{ 'is-step-one': currentStep === 1 }">
           <!-- Left: Active Step Content -->
           <section class="reg-card reg-content-card">
             <!-- Step 01: Event Details -->
@@ -729,16 +729,16 @@ onBeforeUnmount(() => {
 
               <div v-if="content.event.description?.content?.length" class="reg-richtext">
                 <template v-for="(block, idx) in content.event.description.content" :key="idx">
-                  <h3 v-if="block.type === 'heading'">{{ plainText(block) }}</h3>
-                  <p v-else-if="block.type === 'paragraph' && plainText(block).trim()">{{ plainText(block) }}</p>
-                  <ul v-else-if="block.type === 'bulletList'">
-                    <li v-for="(li, liIdx) in block.content" :key="liIdx">{{ plainText(li) }}</li>
+                  <h3 v-if="block?.type === 'heading'">{{ plainText(block) }}</h3>
+                  <p v-else-if="block?.type === 'paragraph' && plainText(block).trim()">{{ plainText(block) }}</p>
+                  <ul v-else-if="block?.type === 'bulletList'">
+                    <li v-for="(li, liIdx) in (block.content || [])" :key="liIdx">{{ plainText(li) }}</li>
                   </ul>
-                  <ol v-else-if="block.type === 'orderedList'">
-                    <li v-for="(li, liIdx) in block.content" :key="liIdx">{{ plainText(li) }}</li>
+                  <ol v-else-if="block?.type === 'orderedList'">
+                    <li v-for="(li, liIdx) in (block.content || [])" :key="liIdx">{{ plainText(li) }}</li>
                   </ol>
                   <img
-                    v-else-if="block.type === 'image' && block.attrs?.src"
+                    v-else-if="block?.type === 'image' && block.attrs?.src"
                     :src="apiUrl(block.attrs.src)"
                     :alt="block.attrs.alt || ''"
                     :style="block.attrs?.width ? { width: Math.min(100, Math.max(25, Number(block.attrs.width))) + '%' } : null"
@@ -1098,6 +1098,19 @@ onBeforeUnmount(() => {
                 <dl v-if="content.distances.length" class="reg-summary-rows reg-summary-divider">
                   <div v-for="d in content.distances" :key="d.id"><dt>{{ d.name }}</dt><dd>฿{{ Number(d.price).toLocaleString('th-TH') }}</dd></div>
                 </dl>
+                <div class="reg-aside-cta-wrap">
+                  <button v-if="isRegistrationOpen" type="button" class="reg-aside-cta" @click="startRegistration">
+                    <span>{{ member ? 'เริ่มสมัครกิจกรรม' : 'เข้าสู่ระบบเพื่อสมัคร' }}</span>
+                    <AppIcon name="arrow-right" :size="16" />
+                  </button>
+                  <button v-else-if="registrationState === 'UPCOMING'" type="button" class="reg-aside-cta is-countdown" disabled>
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+                    <span>{{ countdownButtonText }}</span>
+                  </button>
+                  <button v-else type="button" class="reg-aside-cta is-closed" disabled>
+                    ปิดรับสมัครแล้ว
+                  </button>
+                </div>
               </template>
               <template v-else>
                 <dl class="reg-summary-rows">
@@ -1398,6 +1411,50 @@ onBeforeUnmount(() => {
 .reg-summary-total small { font-size: 11px; font-weight: 600; }
 .reg-summary-status { justify-self: start; padding: 2px 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.14); font-size: 10.5px; font-weight: 700; }
 
+.reg-aside-cta-wrap { padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.16); }
+.reg-aside-cta {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid #d92d40;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #d12539 0%, #b51b2c 100%);
+  color: #ffffff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(194, 33, 51, 0.38);
+  transition: transform 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
+}
+.reg-aside-cta:hover:not(:disabled) {
+  background: linear-gradient(180deg, #de2b40 0%, #a4192a 100%);
+  box-shadow: 0 8px 22px rgba(194, 33, 51, 0.48);
+  transform: translateY(-1px);
+}
+.reg-aside-cta:active:not(:disabled) { transform: translateY(0); }
+.reg-aside-cta.is-countdown:disabled {
+  opacity: 1;
+  cursor: not-allowed;
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #ffe3e8;
+  box-shadow: none;
+  font-variant-numeric: tabular-nums;
+}
+.reg-aside-cta.is-closed:disabled {
+  opacity: 0.72;
+  cursor: not-allowed;
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #dfc9ce;
+  box-shadow: none;
+}
+
 .reg-tip-card { padding: 12px 14px; border-radius: 6px; background: #ffffff; border: 1px solid #ece2e0; display: grid; gap: 3px; }
 .reg-tip-card strong { font-size: 12px; }
 .reg-tip-card p { margin: 0; font-size: 11.5px; color: #7e7073; line-height: 1.5; }
@@ -1409,6 +1466,7 @@ onBeforeUnmount(() => {
 @media (max-width: 900px) {
   .reg-layout { grid-template-columns: 1fr; }
   .reg-aside { position: static; }
+  .reg-layout.is-step-one .reg-aside { order: -1; }
 }
 @media (max-width: 760px) {
   .reg-stepper-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; padding: 10px 0; }

@@ -4,5 +4,6 @@ import '@fontsource/barlow-condensed/latin-800.css'
 import App from './App.vue'
 import './theme.css'
 import './styles.css'
+import { mountWithRecovery } from './utils/preloadRecovery.js'
 
-createApp(App).mount('#app')
+mountWithRecovery(createApp, App)

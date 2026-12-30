@@ -4,5 +4,6 @@ import '@fontsource/barlow-condensed/800.css'
 import '../theme.css'
 import './account.css'
 import LoginPage from './LoginPage.vue'
+import { mountWithRecovery } from '../utils/preloadRecovery.js'
 
-createApp(LoginPage).mount('#app')
+mountWithRecovery(createApp, LoginPage)

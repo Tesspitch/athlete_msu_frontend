@@ -3,5 +3,6 @@ import '@fontsource-variable/noto-sans-thai'
 import AdminApp from './AdminApp.vue'
 import '../theme.css'
 import './admin.css'
+import { mountWithRecovery } from '../utils/preloadRecovery.js'
 
-createApp(AdminApp).mount('#app')
+mountWithRecovery(createApp, AdminApp)

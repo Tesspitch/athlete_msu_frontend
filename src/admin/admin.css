@@ -173,7 +173,7 @@ a { color: inherit; }
 }
 .admin-logout-btn:hover { background: var(--rose); color: var(--wine); border-color: #ebc2c9; }
 
-.admin-main { width: min(100%, 1180px); min-width: 0; margin-inline: auto; padding: clamp(20px, 3vw, 34px); }
+.admin-main { width: min(100%, 1480px); min-width: 0; margin-inline: auto; padding: clamp(20px, 3vw, 34px); }
 .admin-gate { width: min(510px, calc(100% - 32px)); margin: 48px auto; }
 .admin-gate > a { display: inline-block; margin: 10px 12px 0 0; }
 .page-heading, .section-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
