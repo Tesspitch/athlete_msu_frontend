@@ -339,6 +339,45 @@ const paySubmitting = ref(false)
 const detailItem = ref(null)
 const resultModal = ref({ open: false, tone: 'success', title: '', message: '', bibNumber: '' })
 const cancelModal = ref({ open: false, item: null, submitting: false })
+const deleteAccountModal = ref({ open: false, confirmText: '', error: '', submitting: false })
+
+function openDeleteAccountModal() {
+  deleteAccountModal.value = { open: true, confirmText: '', error: '', submitting: false }
+}
+
+function closeDeleteAccountModal() {
+  if (deleteAccountModal.value.submitting) return
+  deleteAccountModal.value = { open: false, confirmText: '', error: '', submitting: false }
+}
+
+const canConfirmDeleteAccount = computed(
+  () => deleteAccountModal.value.confirmText.trim().toLowerCase() === 'confirm',
+)
+
+async function confirmDeleteAccount() {
+  if (!canConfirmDeleteAccount.value || deleteAccountModal.value.submitting) return
+  deleteAccountModal.value.submitting = true
+  deleteAccountModal.value.error = ''
+  try {
+    const res = await fetch(apiUrl('/api/me/account'), {
+      method: 'DELETE',
+      credentials: apiCredentials,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ confirmText: deleteAccountModal.value.confirmText.trim() }),
+    })
+    const result = await res.json().catch(() => ({}))
+    if (!res.ok) {
+      deleteAccountModal.value.error = result.message || 'ลบบัญชีไม่สำเร็จ กรุณาลองใหม่อีกครั้ง'
+      return
+    }
+    deleteAccountModal.value.open = false
+    location.replace(baseUrl)
+  } catch {
+    deleteAccountModal.value.error = 'เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง'
+  } finally {
+    deleteAccountModal.value.submitting = false
+  }
+}
 
 function promptCancelRegis(item) {
   if (!isUnpaidPending(item) || cancelModal.value.submitting) return
@@ -773,6 +812,16 @@ onMounted(loadAll)
               <button type="submit" class="profile-btn-primary" :disabled="saving">{{ saving ? 'กำลังบันทึก…' : 'บันทึกข้อมูลบัญชี' }}</button>
             </div>
           </form>
+
+          <section v-if="profile.roleName !== 'ADMIN'" class="profile-card danger-zone-card" aria-labelledby="danger-zone-title">
+            <div>
+              <h3 id="danger-zone-title">ลบบัญชีผู้ใช้</h3>
+              <p>คุณสามารถขอลบบัญชีและข้อมูลส่วนตัว (DataPack) ได้ตลอดเวลา การดำเนินการนี้ไม่สามารถย้อนกลับได้ หากมีประวัติการสมัครแข่งขันเดิม ระบบจะลบข้อมูลส่วนตัวออกและเก็บเฉพาะสถิติการแข่งขันแบบไม่ระบุตัวตน</p>
+            </div>
+            <button type="button" class="danger-outline-btn" @click="openDeleteAccountModal">
+              ลบบัญชีถาวร
+            </button>
+          </section>
         </section>
       </template>
     </main>
@@ -874,6 +923,57 @@ onMounted(loadAll)
         </div>
       </div>
     </div>
+    <div
+      v-if="deleteAccountModal.open"
+      class="pay-modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="delete-account-title"
+      @click.self="closeDeleteAccountModal"
+    >
+      <div class="pay-modal-card delete-account-modal">
+        <div class="pay-modal-head">
+          <div>
+            <p class="regis-card-eyebrow" style="color: #b42318;">DANGER ZONE</p>
+            <h3 id="delete-account-title">ยืนยันการลบบัญชีถาวร</h3>
+          </div>
+          <button type="button" class="profile-btn-text" aria-label="ปิด" :disabled="deleteAccountModal.submitting" @click="closeDeleteAccountModal">
+            <AppIcon name="x" :size="18" />
+          </button>
+        </div>
+
+        <p class="delete-account-desc">
+          บัญชีและข้อมูลส่วนตัวทั้งหมดของคุณจะถูกลบและ<strong>ไม่สามารถกู้คืนได้</strong> หากต้องการยืนยันกรุณาพิมพ์คำว่า <code>confirm</code> ในช่องด้านล่าง
+        </p>
+
+        <form class="delete-account-form" @submit.prevent="confirmDeleteAccount">
+          <label>
+            <span>พิมพ์คำว่า <strong>confirm</strong> เพื่อยืนยัน</span>
+            <input
+              v-model="deleteAccountModal.confirmText"
+              type="text"
+              autocomplete="off"
+              autocapitalize="none"
+              spellcheck="false"
+              placeholder="confirm"
+              :disabled="deleteAccountModal.submitting"
+            >
+          </label>
+          <p v-if="deleteAccountModal.error" class="profile-alert is-error" role="alert">{{ deleteAccountModal.error }}</p>
+          <div class="pay-modal-actions">
+            <button type="button" class="profile-btn-outline" :disabled="deleteAccountModal.submitting" @click="closeDeleteAccountModal">ยกเลิก</button>
+            <button
+              type="submit"
+              class="danger-solid-btn"
+              :disabled="!canConfirmDeleteAccount || deleteAccountModal.submitting"
+            >
+              {{ deleteAccountModal.submitting ? 'กำลังลบบัญชี…' : 'ยืนยันลบบัญชีถาวร' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
     <ConfirmModal
       :open="cancelModal.open"
       title="ยืนยันยกเลิกใบสมัคร"
@@ -1273,6 +1373,124 @@ onMounted(loadAll)
   background: #fee4e2;
   color: #b42318;
   border: 1px solid #fecdca;
+}
+
+.profile-pill.is-cancelled {
+  background: #fee4e2;
+  color: #b42318;
+  border: 1px solid #fecdca;
+}
+
+.danger-zone-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 20px;
+  margin-top: 16px;
+  border: 1px solid #f3c4c0;
+  background: #fff9f9;
+}
+
+.danger-zone-card h3 {
+  margin: 0 0 4px;
+  font-size: 16px;
+  font-weight: 800;
+  color: #b42318;
+}
+
+.danger-zone-card p {
+  margin: 0;
+  max-width: 560px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: #6b5b5e;
+}
+
+.danger-outline-btn,
+.danger-solid-btn {
+  min-height: 38px;
+  padding: 7px 16px;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.danger-outline-btn {
+  border: 1px solid #e6958e;
+  background: #ffffff;
+  color: #b42318;
+}
+
+.danger-outline-btn:hover {
+  background: #fef3f2;
+  border-color: #d92d20;
+}
+
+.danger-solid-btn {
+  border: 1px solid #b42318;
+  background: #b42318;
+  color: #ffffff;
+}
+
+.danger-solid-btn:hover:not(:disabled) {
+  background: #912018;
+}
+
+.danger-solid-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.delete-account-modal {
+  max-width: 440px;
+}
+
+.delete-account-desc {
+  margin: 0 0 12px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #4f4144;
+}
+
+.delete-account-desc code {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #fee4e2;
+  color: #b42318;
+  font-weight: 700;
+}
+
+.delete-account-form {
+  display: grid;
+  gap: 12px;
+}
+
+.delete-account-form label {
+  display: grid;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #3d2e31;
+}
+
+.delete-account-form input {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid #e4dad8;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 14px;
+}
+
+.delete-account-form input:focus {
+  border-color: #b42318;
+  outline: none;
+  box-shadow: 0 0 0 3px #fee4e2;
 }
 
 .regis-cancel-btn {
